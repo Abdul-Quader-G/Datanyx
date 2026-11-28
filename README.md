@@ -1,0 +1,26 @@
+# DATANYX'26 — Team Repo
+
+## Folders
+- `data/raw/` — the dataset the organizers give you (don't edit it, and big files stay out of git; see .gitignore)
+- `data/processed/` — cleaned data
+- `notebooks/` — EDA and experiments. **Name them `<yourname>_<topic>.ipynb`** so two people never edit the same notebook
+- `src/` — reusable code (cleaning, features, model training)
+- `app/` — the demo (Streamlit / web app)
+- `pitch/` — slides, screenshots, the demo script
+- `members/` — scratch space, one folder per person
+
+## Rules for 24 hours with no merge conflicts
+1. **Pull before you start, every time:** `git pull --rebase`
+2. Only edit files that are yours. Notebooks are the worst for merge conflicts.
+3. Commit small and often: `git add . && git commit -m "what you did" && git push`
+4. If the push gets rejected: `git pull --rebase`, then `git push` again.
+5. Data files over 50MB go in Google Drive, not git. Put the link here.
+
+## Dataset link
+(paste here)
+
+## Run the app
+```
+pip install -r requirements.txt
+streamlit run app/app.py
+```
