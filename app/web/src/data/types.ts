@@ -16,8 +16,10 @@ export interface Cell {
   pilot: boolean
   pop: number
   dtw_p50: number // m below ground
+  dtw_p05: number
   dtw_p10: number
   dtw_p90: number
+  dtw_p95: number
   decline_p50: number // m per month (positive = falling water table)
   decline_p10: number
   decline_p90: number

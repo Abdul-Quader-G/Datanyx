@@ -1,6 +1,10 @@
-import { Activity, AlertTriangle, BarChart3, Building2, Database, FlaskConical, Gauge, Home, Map, NotebookPen, ShieldCheck, SlidersHorizontal, Truck, type LucideIcon } from 'lucide-react'
+import {
+  Activity, Bell, BookOpen, Building2, Database, Droplets, FlaskConical, Gauge, Home, LayoutDashboard, ListOrdered, Map, Settings,
+  ShieldCheck, SlidersHorizontal, Truck, Users, Waves, type LucideIcon,
+} from 'lucide-react'
 import type { Role } from '../data/types'
 
+export interface NavItem { to: string; label: string; icon: LucideIcon }
 export interface RoleMeta {
   id: Role
   label: string
@@ -8,47 +12,72 @@ export interface RoleMeta {
   question: string
   icon: LucideIcon
   account: string
-  nav: { to: string; label: string; icon: LucideIcon }[]
+  person: string
+  home: string
+  nav: NavItem[]
 }
+
+const overview: NavItem = { to: '/overview', label: 'Overview', icon: LayoutDashboard }
+const map: NavItem = { to: '/map', label: 'Groundwater Intelligence', icon: Map }
+const alerts: NavItem = { to: '/alerts', label: 'Alerts & Notifications', icon: Bell }
 
 export const ROLES: RoleMeta[] = [
   {
-    id: 'rwa', label: 'Residents & RWAs', who: 'Gated communities, RWAs, builders', question: 'How many days of water do we have, and what should we do this week?',
-    icon: Home, account: 'Green Meadows RWA · Kondapur',
-    nav: [
-      { to: '/rwa', label: 'Home', icon: Home },
-      { to: '/rwa/what-if', label: 'What if', icon: SlidersHorizontal },
-      { to: '/rwa/log', label: 'Log & history', icon: NotebookPen },
-    ],
+    id: 'rwa', label: 'Residents & RWAs', who: 'Gated communities, RWAs and builders', question: 'How many days of water do we have, and what should we do this week?',
+    icon: Home, account: 'Green Meadows RWA · Kondapur', person: 'RWA Secretary', home: '/rwa',
+    nav: [overview,
+      { to: '/rwa', label: 'Community Resilience', icon: Droplets },
+      { to: '/rwa/borewells', label: 'Borewell Monitoring', icon: Waves },
+      { to: '/rwa/what-if', label: 'Scenario Simulator', icon: SlidersHorizontal },
+      map, alerts],
   },
   {
     id: 'board', label: 'Water Board', who: 'HMWSSB and the Groundwater Department', question: 'Where do we act first this week?',
-    icon: Building2, account: 'HMWSSB · Planning cell',
-    nav: [
-      { to: '/board', label: 'Priority map', icon: Map },
-      { to: '/board/tankers', label: 'Tanker capacity', icon: Truck },
-      { to: '/board/alerts', label: 'Alerts', icon: AlertTriangle },
-    ],
+    icon: Building2, account: 'HMWSSB · Planning cell', person: 'Planning Officer', home: '/overview',
+    nav: [overview, map,
+      { to: '/board', label: 'Action Priorities', icon: ListOrdered },
+      { to: '/board/tankers', label: 'Tanker Intelligence', icon: Truck },
+      alerts],
   },
   {
     id: 'tanker', label: 'Tanker operators', who: 'Authorised tanker fleets', question: 'Where will demand be next week?',
-    icon: Truck, account: 'Sai Ram Water Carriers · 18 tankers',
-    nav: [{ to: '/tanker', label: 'Demand forecast', icon: BarChart3 }],
+    icon: Truck, account: 'Sai Ram Water Carriers · 18 tankers', person: 'Fleet Manager', home: '/tanker',
+    nav: [overview, { to: '/tanker', label: 'Tanker Intelligence', icon: Truck }, map, alerts],
   },
   {
-    id: 'research', label: 'Researchers & planners', who: 'Environmental researchers, activists, city planners', question: 'Where is the evidence weakest, and where should we invest?',
-    icon: FlaskConical, account: 'Urban water research group',
-    nav: [
-      { to: '/research', label: 'Evidence gaps', icon: Map },
-      { to: '/research/model', label: 'Model & backtest', icon: Gauge },
-      { to: '/research/data', label: 'Data sources', icon: Database },
-    ],
+    id: 'research', label: 'Researchers & planners', who: 'Researchers, activists and city planners', question: 'Where is the evidence weakest, and where should we invest?',
+    icon: FlaskConical, account: 'Urban water research group', person: 'Research Analyst', home: '/overview',
+    nav: [overview, map,
+      { to: '/research', label: 'Research & Insights', icon: FlaskConical },
+      { to: '/research/model', label: 'Model & Backtest', icon: Gauge },
+      { to: '/research/data', label: 'Data Provenance', icon: Database }],
   },
   {
     id: 'admin', label: 'Administrator', who: 'Platform operations', question: 'Is the platform healthy?',
-    icon: ShieldCheck, account: 'NGDT admin',
-    nav: [{ to: '/admin', label: 'Platform health', icon: Activity }],
+    icon: ShieldCheck, account: 'NGDT platform team', person: 'Administrator', home: '/admin',
+    nav: [overview,
+      { to: '/admin', label: 'System Health', icon: Activity },
+      { to: '/admin/users', label: 'Users & Roles', icon: Users },
+      alerts],
   },
 ]
 
 export const ROLE_BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r])) as Record<Role, RoleMeta>
+
+export const FOOTER_NAV: NavItem[] = [
+  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/how', label: 'How it works', icon: BookOpen },
+]
+
+export const PAGE_TITLES: Record<string, string> = {
+  '/overview': 'Overview', '/map': 'Groundwater Intelligence', '/alerts': 'Alerts & Notifications', '/settings': 'Settings', '/how': 'How it works',
+  '/rwa': 'Community Resilience', '/rwa/borewells': 'Borewell Monitoring', '/rwa/what-if': 'Scenario Simulator',
+  '/board': 'Action Priorities', '/board/tankers': 'Tanker Intelligence', '/tanker': 'Tanker Intelligence',
+  '/research': 'Research & Insights', '/research/model': 'Model & Backtest', '/research/data': 'Data Provenance',
+  '/admin': 'System Health', '/admin/users': 'Users & Roles',
+}
+
+export function roleForPath(path: string): Role | null {
+  const seg = path.split('/')[1]
+  return (['rwa', 'board', 'tanker', 'research', 'admin'] as Role[]).includes(seg as Role) ? (seg as Role) : null
+}

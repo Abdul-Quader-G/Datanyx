@@ -1,60 +1,68 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppShell from './components/AppShell'
-import type { Role } from './data/types'
+import { roleForPath } from './lib/roles'
 import { useStore } from './lib/store'
 import AdminHealth from './pages/admin/AdminHealth'
-import BoardAlerts from './pages/board/BoardAlerts'
-import BoardMap from './pages/board/BoardMap'
+import AdminUsers from './pages/admin/AdminUsers'
+import AlertsPage from './pages/AlertsPage'
+import BoardPriorities from './pages/board/BoardPriorities'
 import BoardTankers from './pages/board/BoardTankers'
 import HowItWorks from './pages/HowItWorks'
 import Login from './pages/Login'
+import MapPage from './pages/MapPage'
+import Overview from './pages/Overview'
 import ResearchData from './pages/research/ResearchData'
-import ResearchGaps from './pages/research/ResearchGaps'
+import ResearchInsights from './pages/research/ResearchInsights'
 import ResearchModel from './pages/research/ResearchModel'
+import RwaBorewells from './pages/rwa/RwaBorewells'
 import RwaHome from './pages/rwa/RwaHome'
-import RwaLog from './pages/rwa/RwaLog'
 import RwaWhatIf from './pages/rwa/RwaWhatIf'
+import SettingsPage from './pages/SettingsPage'
 import TankerDemand from './pages/tanker/TankerDemand'
 
-function Guard({ role }: { role: Role }) {
-  const { role: current, setRole } = useStore()
-  // Deep links (e.g. during a demo) sign in to that role directly.
-  useEffect(() => {
-    if (current !== role) setRole(role)
-  }, [current, role, setRole])
-  return <AppShell role={role} />
+/** Signed-in layout. Role pages (/rwa, /board…) also sign in to that role, so demo deep links work. */
+function Shell() {
+  const loc = useLocation()
+  const { role, setRole } = useStore()
+  const urlRole = roleForPath(loc.pathname)
+  useEffect(() => { if (urlRole && urlRole !== role) setRole(urlRole) }, [urlRole, role, setRole])
+  const effective = urlRole ?? role
+  if (!effective) return <Navigate to="/" replace />
+  return <AppShell role={effective} />
+}
+
+function HowRoute() {
+  const { role } = useStore()
+  return role ? <Shell /> : <HowItWorks standalone />
 }
 
 export default function App() {
-  const { role } = useStore()
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
-        <Route path="/how" element={role ? <AppShell role={role} /> : <HowItWorks standalone />}>
+        <Route path="/how" element={<HowRoute />}>
           <Route index element={<HowItWorks />} />
         </Route>
-        <Route path="/rwa" element={<Guard role="rwa" />}>
-          <Route index element={<RwaHome />} />
-          <Route path="what-if" element={<RwaWhatIf />} />
-          <Route path="log" element={<RwaLog />} />
-        </Route>
-        <Route path="/board" element={<Guard role="board" />}>
-          <Route index element={<BoardMap />} />
-          <Route path="tankers" element={<BoardTankers />} />
-          <Route path="alerts" element={<BoardAlerts />} />
-        </Route>
-        <Route path="/tanker" element={<Guard role="tanker" />}>
-          <Route index element={<TankerDemand />} />
-        </Route>
-        <Route path="/research" element={<Guard role="research" />}>
-          <Route index element={<ResearchGaps />} />
-          <Route path="model" element={<ResearchModel />} />
-          <Route path="data" element={<ResearchData />} />
-        </Route>
-        <Route path="/admin" element={<Guard role="admin" />}>
-          <Route index element={<AdminHealth />} />
+        <Route element={<Shell />}>
+          <Route path="/overview" element={<Overview />} />
+          <Route path="/map" element={<MapPage />} />
+          <Route path="/alerts" element={<AlertsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/rwa" element={<RwaHome />} />
+          <Route path="/rwa/borewells" element={<RwaBorewells />} />
+          <Route path="/rwa/what-if" element={<RwaWhatIf />} />
+          <Route path="/rwa/log" element={<Navigate to="/rwa/borewells" replace />} />
+          <Route path="/board" element={<BoardPriorities />} />
+          <Route path="/board/tankers" element={<BoardTankers />} />
+          <Route path="/board/alerts" element={<Navigate to="/alerts" replace />} />
+          <Route path="/tanker" element={<TankerDemand />} />
+          <Route path="/research" element={<ResearchInsights />} />
+          <Route path="/research/model" element={<ResearchModel />} />
+          <Route path="/research/data" element={<ResearchData />} />
+          <Route path="/admin" element={<AdminHealth />} />
+          <Route path="/admin/users" element={<AdminUsers />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

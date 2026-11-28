@@ -19,7 +19,15 @@ interface Store {
   addIntervention: (title: string, status: Intervention['status']) => void
   tankersBooked: boolean
   setTankersBooked: (b: boolean) => void
+  collapsed: boolean
+  setCollapsed: (b: boolean) => void
+  area: Area
+  setArea: (a: Area) => void
+  seenAlerts: boolean
+  setSeenAlerts: (b: boolean) => void
 }
+
+export type Area = 'city' | 'pilot'
 
 const Ctx = createContext<Store | null>(null)
 
@@ -47,6 +55,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   ])
   const [interventions, setInterventions] = useState<Intervention[]>([])
   const [tankersBooked, setTankersBooked] = useState(false)
+  const [collapsed, setCollapsedState] = useState<boolean>(() => load<boolean>('ngdt.collapsed', false))
+  const [area, setArea] = useState<Area>('city')
+  const [seenAlerts, setSeenAlerts] = useState(false)
 
   const value = useMemo<Store>(() => ({
     role,
@@ -88,7 +99,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           : [{ id: Math.random().toString(36).slice(2), title, status, at: new Date().toISOString() }, ...xs]),
     tankersBooked,
     setTankersBooked,
-  }), [role, lang, wells, reports, interventions, tankersBooked])
+    collapsed,
+    setCollapsed: (b) => { setCollapsedState(b); save('ngdt.collapsed', b) },
+    area,
+    setArea,
+    seenAlerts,
+    setSeenAlerts,
+  }), [role, lang, wells, reports, interventions, tankersBooked, collapsed, area, seenAlerts])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

@@ -5,74 +5,69 @@ import { ROLES } from '../lib/roles'
 import { useStore } from '../lib/store'
 
 const FACTS = [
-  { value: '11.10 m', label: 'Hyderabad district average depth to water, Nov 2026', sub: 'was 4.80 m a year earlier' },
+  { value: '11.10 m', label: 'Average depth to water in Hyderabad district, Nov 2026', sub: '4.80 m a year earlier' },
   { value: '6,000–7,000', label: 'Tanker bookings a day in October', sub: 'normally an off-season month' },
   { value: '≈ 90%', label: 'Share of tanker demand from west Hyderabad', sub: 'Kukatpally, Serilingampally, Gachibowli, Madhapur' },
-  { value: '0.5–25.4 m', label: 'Fall in one year, inside the same district', sub: 'Nallakunta vs Golconda' },
+  { value: '0.5–25.4 m', label: 'Fall in one year within the same district', sub: 'Nallakunta compared with Golconda' },
 ]
 
 export default function Login() {
   const { setRole } = useStore()
   const nav = useNavigate()
-  const homes: Record<string, string> = { rwa: '/rwa', board: '/board', tanker: '/tanker', research: '/research', admin: '/admin' }
 
   return (
-    <div className="min-h-full bg-paper">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <Logo />
-        <Link to="/how" className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-paper-sunk hover:text-ink">
-          <BookOpen size={16} /> How it works
-        </Link>
+    <div className="min-h-full bg-canvas">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between px-4 sm:px-8">
+          <Logo />
+          <Link to="/how" className="inline-flex items-center gap-2 rounded-ctl px-3 py-2 text-[15px] font-medium text-slate-2 hover:bg-soft hover:text-slate"><BookOpen size={18} /> How it works</Link>
+        </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <section className="grid gap-10 py-6 lg:grid-cols-[1.1fr_1fr] lg:py-10">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-aqua-600">Community water stress forecasting and early warning</p>
-            <h1 className="mt-3 text-balance font-display text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl">
+      <main className="mx-auto max-w-[1200px] px-4 pb-20 sm:px-8">
+        <section className="grid gap-12 py-14 lg:grid-cols-[1.15fr_1fr] lg:py-20">
+          <div className="min-w-0 animate-fadeUp">
+            <p className="eyebrow">Community water stress forecasting and early warning</p>
+            <h1 className="mt-4 text-4xl font-semibold leading-[1.12] tracking-tight text-slate sm:text-5xl sm:leading-[1.1]">
               Know when the borewells will run dry, before the tank is empty.
             </h1>
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-ink-soft">
-              A neighbourhood groundwater digital twin for Hyderabad. It combines monitoring wells, rainfall, borewell records and tanker data on a hexagon grid of about 0.7 km², forecasts each borewell's failure window with honest ranges, and tells every group what to do next.
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-2">
+              NGDT is a neighbourhood groundwater digital twin for Hyderabad. It combines monitoring wells, rainfall, borewell records and tanker data on hexagons of about 0.7 km², forecasts each borewell's failure window with honest ranges, and tells every group what to do next.
             </p>
-            <div className="mt-6 flex flex-wrap gap-2 text-xs">
-              {['Forecast with uncertainty', 'Borewell failure windows', 'Days of water left', 'Costed actions', 'Where to act first'].map((t) => (
-                <span key={t} className="rounded-full border border-paper-line bg-white px-3 py-1 text-ink-soft">{t}</span>
+            <div className="mt-8 flex flex-wrap gap-2">
+              {['Forecasts with uncertainty', 'Borewell failure windows', 'Days of water cover', 'Costed actions', 'Where to act first'].map((t) => (
+                <span key={t} className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm text-slate-2">{t}</span>
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 self-start">
-            {FACTS.map((f) => (
-              <div key={f.value} className="rounded-xl border border-paper-line bg-white p-4">
-                <p className="font-display text-2xl font-bold tabular-nums text-aqua-700">{f.value}</p>
-                <p className="mt-1 text-[13px] font-medium leading-snug text-ink">{f.label}</p>
-                <p className="mt-1 text-xs text-ink-mute">{f.sub}</p>
+          <div className="grid grid-cols-1 gap-3 self-start sm:grid-cols-2">
+            {FACTS.map((f, i) => (
+              <div key={f.value} className="animate-fadeUp rounded-card border border-line bg-surface p-5" style={{ animationDelay: `${80 + i * 60}ms` }}>
+                <p className="num text-3xl font-semibold tracking-tight text-forest">{f.value}</p>
+                <p className="mt-2 text-[15px] font-medium leading-snug text-slate">{f.label}</p>
+                <p className="mt-1 text-sm text-muted">{f.sub}</p>
               </div>
             ))}
-            <p className="col-span-2 text-[11px] text-ink-mute">Sources: Telangana Today (Nov 2026), The South First (Nov 2026), The News Minute (2025).</p>
+            <p className="text-[13px] text-muted sm:col-span-2">Sources: Telangana Today (Nov 2026), The South First (Nov 2026), The News Minute (2025).</p>
           </div>
         </section>
 
-        <section className="mt-4">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-ink">Sign in to your view</h2>
-              <p className="text-sm text-ink-mute">Demo accounts. Each role opens on the one decision it has to make.</p>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <section>
+          <h2 className="text-2xl font-semibold text-slate">Sign in to your workspace</h2>
+          <p className="mt-1 text-md text-muted">Demo accounts. Each role opens on the decision it has to make.</p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {ROLES.map((r) => (
               <button
                 key={r.id}
-                onClick={() => { setRole(r.id); nav(homes[r.id]) }}
-                className="group flex flex-col rounded-xl border border-paper-line bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-aqua-300 hover:shadow-md"
+                onClick={() => { setRole(r.id); nav(r.home) }}
+                className="group flex flex-col rounded-card border border-line bg-surface p-5 text-left transition-all duration-200 ease-calm hover:-translate-y-0.5 hover:border-emerald/40 hover:shadow-lift"
               >
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-aqua-50 text-aqua-700"><r.icon size={18} /></span>
-                <span className="mt-3 font-display text-[15px] font-semibold text-ink">{r.label}</span>
-                <span className="mt-0.5 text-xs text-ink-mute">{r.who}</span>
-                <span className="mt-3 flex-1 text-[13px] italic leading-snug text-ink-soft">"{r.question}"</span>
-                <span className="mt-4 flex items-center gap-1 text-xs font-semibold text-aqua-700">
-                  Continue <ArrowRight size={14} className="transition group-hover:translate-x-0.5" />
+                <span className="grid h-11 w-11 place-items-center rounded-ctl bg-emerald-50 text-forest"><r.icon size={21} /></span>
+                <span className="mt-4 text-lg font-semibold text-slate">{r.label}</span>
+                <span className="mt-1 text-sm text-muted">{r.who}</span>
+                <span className="mt-4 flex-1 text-[15px] leading-snug text-slate-2">“{r.question}”</span>
+                <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald">
+                  Continue <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
                 </span>
               </button>
             ))}

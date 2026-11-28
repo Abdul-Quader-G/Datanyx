@@ -1,115 +1,115 @@
 import ReactECharts from 'echarts-for-react'
 import type { EChartsOption } from 'echarts'
 import { buildFanChart, buildStorage } from '../data/community'
-import type { DivisionForecast } from '../data/types'
+import type { Borewell, Bundle, DivisionForecast } from '../data/types'
 import { shortDate } from '../lib/format'
 
-const AX = { color: '#6b818a', fontFamily: 'IBM Plex Mono, monospace', fontSize: 10 }
-const GRID_LINE = { lineStyle: { color: '#e4ebec' } }
+// Chart tokens: readable 12–13px Inter labels, subtle grid, consistent palette.
+const C = { forest: '#174D3A', emerald: '#347A61', teal: '#6DABA4', sage: '#A5BBA8', slate: '#253A38', muted: '#64736E', line: '#E4EAE5', coral: '#B54A36', amber: '#C98B2B' }
+const AX = { color: C.muted, fontFamily: 'Inter, sans-serif', fontSize: 12 }
+const GRID = { lineStyle: { color: '#EDF1EE' } }
 const TIP = {
-  backgroundColor: 'rgba(255,255,255,0.97)', borderColor: '#dde5e7', textStyle: { color: '#10232b', fontFamily: 'IBM Plex Sans', fontSize: 12 },
-  extraCssText: 'box-shadow:0 4px 16px rgba(16,35,43,.12);border-radius:8px;',
+  backgroundColor: '#FFFFFF', borderColor: C.line, borderWidth: 1, padding: [10, 12],
+  textStyle: { color: C.slate, fontFamily: 'Inter, sans-serif', fontSize: 13 },
+  extraCssText: 'box-shadow:0 12px 28px -10px rgba(37,58,56,.25);border-radius:10px;',
 }
+const LABEL = (color = C.slate) => ({ ...AX, color, fontSize: 12, fontWeight: 500 as const })
 
-/** Depth-to-water fan chart: depth increases downward, like a borehole log. */
-export function FanChart({ narrowed = false, intakes = [] as { label: string; depth: number }[], height = 300 }) {
+/** Depth-to-water fan chart (P5/P25/P50/P75/P95). Depth increases downward, like a borehole log. */
+export function FanChart({ narrowed = false, intakes = [] as { label: string; depth: number }[], height = 340 }) {
   const { history, forecast } = buildFanChart(narrowed)
   const dates = [...history.map((h) => h.date), ...forecast.slice(1).map((f) => f.date)]
   const nH = history.length
-  const pad = (arr: (number | null)[], before: number) => [...Array(before).fill(null), ...arr]
+  const pad = (arr: (number | null)[]) => [...Array(nH - 1).fill(null), ...arr]
   const f = forecast
-  const lower95 = pad(f.map((p) => p.p05), nH - 1)
-  const band95 = pad(f.map((p) => +(p.p95 - p.p05).toFixed(2)), nH - 1)
-  const lower50 = pad(f.map((p) => p.p25), nH - 1)
-  const band50 = pad(f.map((p) => +(p.p75 - p.p25).toFixed(2)), nH - 1)
   const option: EChartsOption = {
-    animationDuration: 600,
-    grid: { left: 44, right: 16, top: 18, bottom: 34 },
+    animationDuration: 700,
+    grid: { left: 52, right: 20, top: 30, bottom: 56 },
+    legend: {
+      type: 'scroll', bottom: 0, left: 0, itemWidth: 16, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate },
+      data: [{ name: 'Observed' }, { name: 'Model history' }, { name: 'Median forecast (P50)' }, { name: '50% range (P25–P75)' }, { name: '90% range (P5–P95)' }],
+    },
     tooltip: {
       ...TIP, trigger: 'axis',
       formatter: (ps: unknown) => {
-        const arr = ps as { dataIndex: number }[]
-        const i = arr[0]?.dataIndex ?? 0
-        if (i < nH) {
-          const h = history[i]
-          return `<b>${shortDate(h.date)}</b><br/>Model: ${h.p50} m${h.obs ? `<br/>Observed: ${h.obs} m` : ''}`
-        }
+        const i = (ps as { dataIndex: number }[])[0]?.dataIndex ?? 0
+        if (i < nH) { const h = history[i]; return `<b>${shortDate(h.date)}</b><br/>Model: ${h.p50} m${h.obs ? `<br/>Observed: ${h.obs} m` : ''}` }
         const p = f[i - nH + 1]
-        return `<b>${shortDate(p.date)}</b> · forecast<br/>Most likely: <b>${p.p50} m</b><br/>50% range: ${p.p25}–${p.p75} m<br/>90% range: ${p.p05}–${p.p95} m`
+        return `<b>${shortDate(p.date)}</b> · forecast<br/>90% range: <b>${p.p05}–${p.p95} m</b><br/>50% range: ${p.p25}–${p.p75} m<br/>Median: ${p.p50} m`
       },
     },
-    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: 30 }, axisLine: { lineStyle: { color: '#c9d4d7' } }, axisTick: { show: false } },
-    yAxis: { type: 'value', inverse: true, min: 32, max: 52, name: 'm below ground', nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID_LINE },
+    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: 30 }, axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false } },
+    yAxis: { type: 'value', inverse: true, min: 20, max: 52, name: 'Metres below ground', nameLocation: 'start', nameGap: 12, nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
     series: [
-      { type: 'line', data: lower95, stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, silent: true },
-      { type: 'line', data: band95, stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(15,116,128,0.13)' }, silent: true },
-      { type: 'line', data: lower50, stack: 'b50', symbol: 'none', lineStyle: { opacity: 0 }, silent: true },
-      { type: 'line', data: band50, stack: 'b50', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(15,116,128,0.25)' }, silent: true },
-      { name: 'Model', type: 'line', data: [...history.map((h) => h.p50), ...Array(f.length - 1).fill(null)], symbol: 'none', lineStyle: { color: '#3b5560', width: 1.5 } },
+      { type: 'line', data: pad(f.map((p) => p.p05)), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
+      { name: '90% range (P5–P95)', type: 'line', data: pad(f.map((p) => +(p.p95 - p.p05).toFixed(2))), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(109,171,164,0.18)' }, itemStyle: { color: 'rgba(109,171,164,0.35)' }, silent: true },
+      { type: 'line', data: pad(f.map((p) => p.p25)), stack: 'b50', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
+      { name: '50% range (P25–P75)', type: 'line', data: pad(f.map((p) => +(p.p75 - p.p25).toFixed(2))), stack: 'b50', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(52,122,97,0.26)' }, itemStyle: { color: 'rgba(52,122,97,0.5)' }, silent: true },
+      { name: 'Model history', type: 'line', data: [...history.map((h) => h.p50), ...Array(f.length - 1).fill(null)], symbol: 'none', lineStyle: { color: C.muted, width: 1.6 }, itemStyle: { color: C.muted } },
       {
-        name: 'Forecast P50', type: 'line', data: pad(f.map((p) => p.p50), nH - 1), symbol: 'none', lineStyle: { color: '#084a52', width: 2.2 },
+        name: 'Median forecast (P50)', type: 'line', data: pad(f.map((p) => p.p50)), symbol: 'none', lineStyle: { color: C.forest, width: 2.4 }, itemStyle: { color: C.forest },
         markLine: {
           silent: true, symbol: 'none',
           data: [
-            { xAxis: nH - 1, lineStyle: { color: '#10232b', type: 'solid', width: 1 }, label: { formatter: 'Today', ...AX, color: '#10232b', position: 'insideEndTop' } },
-            { xAxis: nH - 1 + 92, lineStyle: { color: '#5fb3bd', type: 'dashed' }, label: { formatter: 'Monsoon onset (median)', ...AX, position: 'insideEndTop' } },
-            ...intakes.map((it) => ({ yAxis: it.depth, lineStyle: { color: '#c2410c', type: 'dashed' as const, width: 1 }, label: { formatter: `${it.label} pump intake ${it.depth} m`, ...AX, color: '#c2410c', position: 'insideStartTop' as const } })),
+            { xAxis: nH - 1, lineStyle: { color: C.slate, type: 'solid', width: 1 }, label: { formatter: 'Today', ...LABEL(), position: 'insideEndTop' } },
+            { xAxis: nH - 1 + 92, lineStyle: { color: C.teal, type: 'dashed' }, label: { formatter: 'Monsoon onset (median)', ...LABEL(C.emerald), position: 'insideEndTop' } },
+            ...intakes.map((it) => ({ yAxis: it.depth, lineStyle: { color: C.coral, type: 'dashed' as const, width: 1.2 }, label: { formatter: `${it.label} pump intake · ${it.depth} m`, ...LABEL(C.coral), position: 'insideStartTop' as const } })),
           ],
         },
       },
-      { name: 'Observed', type: 'scatter', data: [...history.map((h) => h.obs), ...Array(f.length - 1).fill(null)], symbolSize: 5, itemStyle: { color: '#10232b' } },
+      { name: 'Observed', type: 'scatter', data: [...history.map((h) => h.obs), ...Array(f.length - 1).fill(null)], symbolSize: 6, itemStyle: { color: C.slate } },
     ],
   }
   return <ReactECharts option={option} style={{ height }} notMerge />
 }
 
-/** Storage simulation (CWRS, §6.7): stored water over 14 days, with and without booking tankers. */
-export function StorageChart({ withTankers, netDraw = 17.1, height = 230 }: { withTankers: boolean; netDraw?: number; height?: number }) {
+/** Storage simulation (spec §6.7): stored water over 14 days, with and without booking tankers. */
+export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label = 'No action' }: { withTankers: boolean; netDraw?: number; height?: number; label?: string }) {
   const base = buildStorage(netDraw, false)
   const alt = buildStorage(netDraw, true)
-  const dates = base.map((r) => shortDate(r.date))
   const option: EChartsOption = {
     animationDuration: 500,
-    grid: { left: 40, right: 12, top: 16, bottom: 28 },
+    grid: { left: 48, right: 16, top: 26, bottom: 54 },
+    legend: { type: 'scroll', bottom: 0, left: 0, itemWidth: 16, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate } },
     tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => (v == null ? '' : `${v} kL`) },
-    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, interval: 2 }, axisTick: { show: false }, axisLine: { lineStyle: { color: '#c9d4d7' } } },
-    yAxis: { type: 'value', min: 0, max: 180, name: 'kL stored', nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID_LINE },
+    xAxis: { type: 'category', data: base.map((r) => shortDate(r.date)), boundaryGap: false, axisLabel: { ...AX, interval: 2 }, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
+    yAxis: { type: 'value', min: 0, max: 180, name: 'Kilolitres stored', nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
     series: [
       { type: 'line', data: base.map((r) => r.p10), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, tooltip: { show: false } },
-      { type: 'line', data: base.map((r) => +(r.p90 - r.p10).toFixed(1)), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(194,65,12,0.12)' }, tooltip: { show: false } },
+      { name: `Likely range, ${label.toLowerCase()}`, type: 'line', data: base.map((r) => +(r.p90 - r.p10).toFixed(1)), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(181,74,54,0.12)' }, itemStyle: { color: 'rgba(181,74,54,0.3)' }, tooltip: { show: false } },
       {
-        name: 'No action (P50)', type: 'line', data: base.map((r) => r.p50), symbol: 'none', lineStyle: { color: '#c2410c', width: 2 },
-        markLine: { silent: true, symbol: 'none', data: [{ xAxis: 4, lineStyle: { color: '#10232b', type: 'dashed' }, label: { formatter: 'Order by 12 Mar', ...AX, color: '#10232b', position: 'insideEndTop' } }] },
-        markArea: { silent: true, itemStyle: { color: 'rgba(194,65,12,0.06)' }, data: [[{ yAxis: 0 }, { yAxis: 10 }]] },
+        name: `${label} (median)`, type: 'line', data: base.map((r) => r.p50), symbol: 'none', lineStyle: { color: C.coral, width: 2.2 }, itemStyle: { color: C.coral },
+        markLine: { silent: true, symbol: 'none', data: [{ xAxis: 4, lineStyle: { color: C.slate, type: 'dashed' }, label: { formatter: 'Order by 12 Mar', ...LABEL(), position: 'insideEndTop' } }] },
       },
-      ...(withTankers ? [{ name: 'Tankers booked by 12 Mar (P50)', type: 'line' as const, data: alt.map((r) => r.p50), symbol: 'circle', symbolSize: 4, lineStyle: { color: '#0f7480', width: 2 }, itemStyle: { color: '#0f7480' } }] : []),
+      ...(withTankers ? [{ name: 'Tankers booked by 12 Mar', type: 'line' as const, data: alt.map((r) => r.p50), symbol: 'circle', symbolSize: 5, lineStyle: { color: C.emerald, width: 2.2 }, itemStyle: { color: C.emerald } }] : []),
     ],
   }
   return <ReactECharts option={option} style={{ height }} notMerge />
 }
 
-/** Tanker demand forecast with P10–P90 band and delivery capacity (§6.8). */
-export function DemandChart({ d, height = 280 }: { d: DivisionForecast; height?: number }) {
+/** Tanker demand with P10–P90 band and delivery capacity (spec §6.8). */
+export function DemandChart({ d: div, height = 320, horizon = 28 }: { d: DivisionForecast; height?: number; horizon?: number }) {
+  const d = { ...div, forecast: div.forecast.slice(0, horizon) }
   const hist = d.history.slice(-28)
   const dates = [...hist.map((h) => h.date), ...d.forecast.map((f) => f.date)]
   const n = hist.length
   const nul = (k: number) => Array(k).fill(null)
   const option: EChartsOption = {
     animationDuration: 500,
-    grid: { left: 46, right: 14, top: 20, bottom: 28 },
-    tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => (v == null ? '' : `${v} bookings`) },
-    legend: { show: false },
-    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: 7 }, axisTick: { show: false }, axisLine: { lineStyle: { color: '#c9d4d7' } } },
-    yAxis: { type: 'value', scale: true, axisLabel: AX, splitLine: GRID_LINE },
+    grid: { left: 52, right: 16, top: 26, bottom: 54 },
+    legend: { type: 'scroll', bottom: 0, left: 0, itemWidth: 16, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate } },
+    tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => (v == null ? '' : `${Number(v).toLocaleString('en-IN')} bookings`) },
+    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: 7 }, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
+    yAxis: { type: 'value', scale: true, name: 'Bookings per day', nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
     series: [
       { type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p10)], stack: 'q', symbol: 'none', lineStyle: { opacity: 0 }, tooltip: { show: false } },
-      { type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p90 - f.p10)], stack: 'q', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(15,116,128,0.18)' }, tooltip: { show: false } },
-      { name: 'Booked', type: 'line', data: [...hist.map((h) => h.bookings), ...nul(d.forecast.length)], symbol: 'none', lineStyle: { color: '#3b5560', width: 1.5 } },
+      { name: 'Forecast range (P10–P90)', type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p90 - f.p10)], stack: 'q', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(109,171,164,0.22)' }, itemStyle: { color: 'rgba(109,171,164,0.45)' }, tooltip: { show: false } },
+      { name: 'Booked', type: 'line', data: [...hist.map((h) => h.bookings), ...nul(d.forecast.length)], symbol: 'none', lineStyle: { color: C.muted, width: 1.6 }, itemStyle: { color: C.muted } },
       {
-        name: 'Forecast P50', type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p50)], symbol: 'none', lineStyle: { color: '#084a52', width: 2 },
+        name: 'Median forecast (P50)', type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p50)], symbol: 'none', lineStyle: { color: C.forest, width: 2.2 }, itemStyle: { color: C.forest },
         markLine: { silent: true, symbol: 'none', data: [
-          { yAxis: d.capacity, lineStyle: { color: '#c2410c', type: 'dashed' }, label: { formatter: `Delivery capacity ${d.capacity}/day`, ...AX, color: '#c2410c', position: 'insideStartTop' } },
-          { xAxis: n, lineStyle: { color: '#10232b' }, label: { formatter: 'Today', ...AX, color: '#10232b', position: 'insideEndTop' } },
+          { yAxis: d.capacity, lineStyle: { color: C.coral, type: 'dashed' }, label: { formatter: `Delivery capacity ${d.capacity.toLocaleString('en-IN')}/day`, ...LABEL(C.coral), position: 'insideStartTop' } },
+          { xAxis: n, lineStyle: { color: C.slate }, label: { formatter: 'Today', ...LABEL(), position: 'insideEndTop' } },
         ] },
       },
     ],
@@ -117,13 +117,67 @@ export function DemandChart({ d, height = 280 }: { d: DivisionForecast; height?:
   return <ReactECharts option={option} style={{ height }} notMerge />
 }
 
-export function Sparkline({ values, color = '#0f7480', height = 34 }: { values: number[]; color?: string; height?: number }) {
+/** Failure probability by horizon for each borewell (spec §6.6). */
+export function FailureChart({ wells, height = 240 }: { wells: Borewell[]; height?: number }) {
+  const option: EChartsOption = {
+    animationDuration: 500,
+    grid: { left: 44, right: 12, top: 20, bottom: 54 },
+    legend: { type: 'scroll', bottom: 0, left: 0, itemWidth: 14, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate } },
+    tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => `${Math.round(Number(v) * 100)}%` },
+    xAxis: { type: 'category', data: wells.map((w) => w.name), axisLabel: { ...AX, fontSize: 13, color: C.slate }, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
+    yAxis: { type: 'value', max: 1, axisLabel: { ...AX, formatter: (v: number) => `${v * 100}%` }, splitLine: GRID },
+    series: [
+      { name: 'Within 30 days', type: 'bar', data: wells.map((w) => w.p30), itemStyle: { color: C.sage, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 22 },
+      { name: 'Within 60 days', type: 'bar', data: wells.map((w) => w.p60), itemStyle: { color: C.teal, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 22 },
+      { name: 'Within 90 days', type: 'bar', data: wells.map((w) => w.p90), itemStyle: { color: C.forest, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 22 },
+    ],
+  }
+  return <ReactECharts option={option} style={{ height }} notMerge />
+}
+
+/** Intervention comparison: median extra days with the P10–P90 range (spec §6.9). */
+export function BundleChart({ bundles, height = 220 }: { bundles: Bundle[]; height?: number }) {
+  const labels = bundles.map((b) => `${b.id} · ${b.title}`)
+  const option: EChartsOption = {
+    animationDuration: 500,
+    grid: { left: 24, right: 56, top: 10, bottom: 30, containLabel: true },
+    tooltip: { ...TIP, trigger: 'axis', axisPointer: { type: 'none' }, formatter: (ps: unknown) => { const i = (ps as { dataIndex: number }[])[0].dataIndex; const b = bundles[i]; return `<b>${b.title}</b><br/>Median: +${b.days_p50} days<br/>Range: ${b.days_p10}–${b.days_p90} days` } },
+    xAxis: { type: 'value', name: 'Extra days before Borewell 2 fails', nameLocation: 'middle', nameGap: 26, nameTextStyle: AX, axisLabel: AX, splitLine: GRID, max: 30 },
+    yAxis: { type: 'category', data: labels, inverse: true, axisLabel: { ...AX, fontSize: 13, color: C.slate }, axisTick: { show: false }, axisLine: { show: false } },
+    series: [
+      { type: 'bar', stack: 'r', data: bundles.map((b) => b.days_p10), itemStyle: { color: 'transparent' }, barWidth: 14, silent: true },
+      { type: 'bar', stack: 'r', data: bundles.map((b) => b.days_p90 - b.days_p10), itemStyle: { color: 'rgba(109,171,164,0.35)', borderRadius: 7 }, barWidth: 14, silent: true },
+      { type: 'scatter', data: bundles.map((b) => b.days_p50), symbol: 'rect', symbolSize: [4, 22], itemStyle: { color: C.forest }, label: { show: true, position: 'right', formatter: (p) => (Number(p.value) > 0 ? `+${p.value}` : 'next monsoon'), ...LABEL(), fontSize: 13 } },
+    ],
+  }
+  return <ReactECharts option={option} style={{ height }} notMerge />
+}
+
+/** Distribution of Confidence Index values across hexes. */
+export function CiHistogram({ values, height = 220 }: { values: number[]; height?: number }) {
+  const bins = Array.from({ length: 10 }, (_, i) => ({ lo: i / 10, n: 0 }))
+  values.forEach((v) => { bins[Math.min(9, Math.floor(v * 10))].n++ })
+  const option: EChartsOption = {
+    animationDuration: 500,
+    grid: { left: 44, right: 12, top: 24, bottom: 40 },
+    tooltip: { ...TIP, trigger: 'axis', formatter: (ps: unknown) => { const i = (ps as { dataIndex: number }[])[0].dataIndex; return `CI ${bins[i].lo.toFixed(1)}–${(bins[i].lo + 0.1).toFixed(1)}: <b>${bins[i].n} hexes</b>` } },
+    xAxis: { type: 'category', data: bins.map((b) => b.lo.toFixed(1)), name: 'Confidence Index', nameLocation: 'middle', nameGap: 26, nameTextStyle: AX, axisLabel: AX, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
+    yAxis: { type: 'value', name: 'Hexes', nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
+    series: [{
+      type: 'bar', data: bins.map((b) => ({ value: b.n, itemStyle: { color: b.lo >= 0.6 ? C.forest : b.lo >= 0.3 ? C.teal : C.sage, borderRadius: [4, 4, 0, 0] } })), barCategoryGap: '18%',
+      markLine: { silent: true, symbol: 'none', data: [{ xAxis: 3, label: { formatter: 'Medium', ...LABEL(C.muted) }, lineStyle: { color: C.muted, type: 'dashed' } }, { xAxis: 6, label: { formatter: 'High', ...LABEL(C.muted) }, lineStyle: { color: C.muted, type: 'dashed' } }] },
+    }],
+  }
+  return <ReactECharts option={option} style={{ height }} notMerge />
+}
+
+export function Sparkline({ values, color = C.emerald, height = 36 }: { values: number[]; color?: string; height?: number }) {
   const option: EChartsOption = {
     animation: false,
-    grid: { left: 0, right: 0, top: 2, bottom: 2 },
+    grid: { left: 0, right: 0, top: 3, bottom: 3 },
     xAxis: { type: 'category', show: false, data: values.map((_, i) => i) },
     yAxis: { type: 'value', show: false, scale: true },
-    series: [{ type: 'line', data: values, symbol: 'none', lineStyle: { color, width: 1.5 }, areaStyle: { color, opacity: 0.08 } }],
+    series: [{ type: 'line', data: values, symbol: 'none', lineStyle: { color, width: 1.6 }, areaStyle: { color, opacity: 0.08 } }],
   }
   return <ReactECharts option={option} style={{ height, width: '100%' }} />
 }

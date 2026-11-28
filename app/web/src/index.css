@@ -4,23 +4,39 @@
 
 @layer base {
   html, body, #root { height: 100%; }
-  body { @apply bg-paper text-ink font-sans antialiased; font-size: 14px; }
-  h1, h2, h3 { text-wrap: balance; }
-  :focus-visible { outline: 2px solid #0f7480; outline-offset: 2px; border-radius: 6px; }
-  .tabular-nums { font-variant-numeric: tabular-nums; }
-}
-
-@layer utilities {
-  /* Medium confidence is shown hatched, on maps and in badges (§8.1) */
-  .hatch {
-    background-image: repeating-linear-gradient(135deg, rgba(16, 35, 43, 0.09) 0 2px, transparent 2px 6px);
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-canvas text-slate font-sans antialiased;
+    font-size: 15px;
+    line-height: 24px;
+    font-feature-settings: "cv11", "ss01";
   }
-  .te { font-family: "Noto Sans Telugu", "IBM Plex Sans", sans-serif; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid #347A61; outline-offset: 2px; border-radius: 8px; }
+  button { -webkit-tap-highlight-color: transparent; }
+  ::selection { background: #D3E6DC; }
 }
 
-.maplibregl-ctrl-attrib { font-size: 10px; }
-.maplibregl-canvas:focus-visible { outline: 2px solid #0f7480; }
+@layer components {
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .te { font-family: "Noto Sans Telugu", Inter, sans-serif; }
+  /* Medium/Low confidence pattern, used on maps and badges so confidence never relies on colour alone */
+  .hatch { background-image: repeating-linear-gradient(135deg, rgba(37, 58, 56, 0.12) 0 1.5px, transparent 1.5px 6px); }
+  .skeleton {
+    background: linear-gradient(90deg, #EEF2EE 0px, #F6F8F5 120px, #EEF2EE 240px);
+    background-size: 800px 100%;
+    @apply animate-shimmer rounded-ctl;
+  }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.08em] text-emerald; }
+}
+
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-ctrl-group { border-radius: 10px !important; box-shadow: 0 1px 2px rgba(37,58,56,.08) !important; border: 1px solid #E4EAE5; overflow: hidden; }
+.maplibregl-ctrl-group button { width: 34px !important; height: 34px !important; }
+.maplibregl-canvas:focus-visible { outline: 2px solid #347A61; }
+
+input[type="range"] { accent-color: #347A61; height: 24px; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
