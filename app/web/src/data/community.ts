@@ -55,10 +55,12 @@ export const BUNDLES: Bundle[] = [
   { id: 'C', title: 'Three recharge pits', detail: 'Pits fed by 800 m² of roof. Adds water to the aquifer when it rains, not before.', cost_inr: 90000, days_p10: 0, days_p50: 0, days_p90: 0, season: 'Next monsoon', confidence: 'Low' },
 ]
 
+// Local-date arithmetic. toISOString() would convert to UTC and shift dates back a day in IST.
 const addDays = (iso: string, n: number) => {
   const d = new Date(iso + 'T00:00:00')
   d.setDate(d.getDate() + n)
-  return d.toISOString().slice(0, 10)
+  const p = (x: number) => String(x).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 export { addDays }
 

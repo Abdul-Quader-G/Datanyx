@@ -40,3 +40,16 @@ input[type="range"] { accent-color: #347A61; height: 24px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* 3D simulation labels (CSS2DRenderer) */
+.sim-label { font: 500 12px/16px Inter, sans-serif; color: #253A38; background: rgba(255,255,255,0.92); border: 1px solid #E4EAE5; border-radius: 8px; padding: 3px 8px; white-space: nowrap; box-shadow: 0 2px 6px rgba(37,58,56,.12); pointer-events: none; }
+.sim-label b { font-weight: 600; display: block; }
+.sim-label span { color: #64736E; display: block; }
+.sim-label-title { font-size: 13px; padding: 5px 10px; }
+.sim-label-well .st { font-weight: 600; }
+.sim-label-water { background: #E3F1F7; border-color: #B7DBE9; }
+.sim-label-water span { color: #2E6F8C; }
+.sim-label-ruler { background: transparent; border: 0; box-shadow: none; padding: 0; color: #3F524F; font-size: 12px; }
+.sim-label-layer { background: rgba(37,58,56,0.82); color: #fff; border: 0; margin-left: 84px; }
+.sim-label-layer span { color: rgba(255,255,255,0.75); display: inline; margin-left: 4px; }
+.sim-label-ghost { background: rgba(234,244,242,0.9); color: #174D3A; border-style: dashed; }
