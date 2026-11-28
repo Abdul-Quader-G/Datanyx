@@ -1,10 +1,10 @@
 import { Copy, Waves, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { DEMO_RUN_ID, GM_HEX } from '../data/city'
+import { GM_HEX } from '../data/city'
 import { BOREWELLS } from '../data/community'
 import type { Cell } from '../data/types'
-import { ConfidenceBadge, DataKind, EmptyState, Fresh, RangeBar, RiskBadge } from './ui'
+import { ConfidenceBadge, DataKind, EmptyState, RangeBar, RiskBadge } from './ui'
 
 const COMP: [keyof Cell['components'], string][] = [['H', 'Hazard'], ['E', 'Exposure'], ['U', 'Urgency'], ['V', 'Coping deficit'], ['A', 'Actionability']]
 
@@ -21,11 +21,11 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
   }
 
   return (
-    <aside className="flex animate-fadeUp flex-col rounded-card border border-line bg-surface shadow-card" aria-label={`Details for ${cell.locality}`}>
+    <aside className="glass-top flex animate-fadeUp flex-col rounded-card border border-line bg-surface shadow-card dark:rounded-[20px]" aria-label={`Details for ${cell.locality}`}>
       <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5">
         <div className="min-w-0">
           <p className="eyebrow">{cell.division} division</p>
-          <h2 className="mt-1 text-2xl font-semibold text-slate">{cell.locality}</h2>
+          <h2 className="mt-1 font-display text-2xl font-bold text-slate">{cell.locality}</h2>
           <button onClick={copy} className="mt-1 inline-flex items-center gap-1.5 font-mono text-[13px] text-muted hover:text-slate" title="Copy H3 cell ID">
             {cell.h3} <Copy size={13} /> {copied && <span className="font-sans text-xs text-emerald">Copied</span>}
           </button>
@@ -72,7 +72,7 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
           </div>
         </section>
 
-        <section className="rounded-ctl bg-canvas p-4">
+        <section className="rounded-ctl bg-canvas p-4 dark:rounded-[14px]">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="text-sm text-muted">Action Priority Index</p>
@@ -88,7 +88,7 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
             {COMP.map(([k, label]) => (
               <div key={k} className="grid grid-cols-[110px_1fr_36px] items-center gap-3 text-sm">
                 <span className="text-slate-2">{label}</span>
-                <div className="h-2 rounded-full bg-line"><div className="h-2 rounded-full bg-[#D88B5A] transition-all duration-500 ease-calm" style={{ width: `${cell.components[k] * 100}%` }} /></div>
+                <div className="h-2 rounded-full bg-line"><div className="h-2 rounded-full bg-pri transition-[width] duration-500 ease-calm" style={{ width: `${cell.components[k] * 100}%` }} /></div>
                 <span className="num text-right text-muted">{cell.components[k].toFixed(2)}</span>
               </div>
             ))}
@@ -107,15 +107,14 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
               ))}
             </ul>
           ) : (
-            <div className="mt-2"><EmptyState icon={Waves} title="No registered borewells here">The borewell registry in this demo covers pilot communities only.</EmptyState></div>
+            <div className="mt-2"><EmptyState icon={Waves} title="No registered borewells here">The borewell registry covers pilot communities only.</EmptyState></div>
           )}
-          {wells.length > 0 && <Link to="/rwa/borewells" className="mt-2 inline-block text-sm font-medium text-emerald hover:underline">Open Borewell Monitoring →</Link>}
+          {wells.length > 0 && <Link to="/rwa#borewells" className="mt-2 inline-block text-sm font-medium text-emerald hover:underline">See your borewells →</Link>}
         </section>
       </div>
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 py-3">
-        <Fresh iso={DEMO_RUN_ID} label="Model run" />
-        <span className="text-[13px] text-muted">Forecast horizon 26 weeks</span>
+        <span className="hud text-muted">Forecast horizon 26 weeks</span>
       </div>
     </aside>
   )

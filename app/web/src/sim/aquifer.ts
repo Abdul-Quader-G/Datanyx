@@ -20,6 +20,9 @@ const LAYERS = [
   { name: 'Fractured granite', from: 22, to: BOTTOM_M, color: '#7F8A91' },
 ]
 
+/** Swatches for legends outside the canvas, so they always match the materials. */
+export const SIM_SWATCH = { topsoil: '#8A6A49', weathered: '#C8A57A', fractured: '#7F8A91', water: '#4FA3C4', atRisk: '#C98B2B' } as const
+
 export type WellStatus = 'Running' | 'At risk' | 'Dry' | 'Recovered'
 export interface WellInput { id: string; name: string; x: number; z: number; intake: number; depth: number; status: WellStatus; s0: number }
 export interface SimInput {
@@ -29,9 +32,17 @@ export interface SimInput {
   pits: boolean; showRange: boolean; showCones: boolean; labels: boolean
 }
 export type View = 'overview' | 'section' | 'well'
+export interface SimOptions {
+  /** Landing-page mode: no orbit controls, no labels, night sky, lit windows, lighter renderer. */
+  cinematic?: boolean
+  /** Night palette without the rest of cinematic mode (the workspace Simulation page). */
+  night?: boolean
+}
 
 const STATUS_COLOR: Record<WellStatus, string> = { Running: '#3D7A55', 'At risk': '#C98B2B', Dry: '#B54A36', Recovered: '#347A61' }
-const VIEWS: Record<View, { pos: [number, number, number]; target: [number, number, number] }> = {
+// On the night palette: water/healthy = aqua, at risk = amber, dry = critical red (DESIGN.md §5).
+const STATUS_COLOR_NIGHT: Record<WellStatus, string> = { Running: '#3FD6CB', 'At risk': '#F5A524', Dry: '#FF4D3D', Recovered: '#3FD6CB' }
+export const VIEWS: Record<View, { pos: [number, number, number]; target: [number, number, number] }> = {
   overview: { pos: [58, 30, 76], target: [0, -9, -2] },
   section: { pos: [0, -8, 92], target: [0, -11, 0] },
   well: { pos: [30, 6, 34], target: [7, -12, -2] },
@@ -74,6 +85,28 @@ function rockTexture(base: string, kind: 'soil' | 'weathered' | 'fractured') {
     }
   })
 }
+/** Night facade: dark concrete with a warm window grid. Returns the colour map and a matching emissive map. */
+function nightFacade() {
+  const r = rand(311)
+  const lit: boolean[] = []
+  const map = canvasTex(256, 512, (g) => {
+    g.fillStyle = '#1B2326'; g.fillRect(0, 0, 256, 512)
+    for (let y = 18; y < 500; y += 34) for (let x = 16; x < 240; x += 40) {
+      const on = r() > 0.42
+      lit.push(on)
+      g.fillStyle = on ? '#FFC879' : '#27333A'
+      g.fillRect(x, y, 24, 18)
+    }
+  })
+  let k = 0
+  const glow = canvasTex(256, 512, (g) => {
+    g.fillStyle = '#000000'; g.fillRect(0, 0, 256, 512)
+    for (let y = 18; y < 500; y += 34) for (let x = 16; x < 240; x += 40) {
+      if (lit[k++]) { g.fillStyle = '#FFB45E'; g.fillRect(x, y, 24, 18) }
+    }
+  })
+  return { map, glow }
+}
 function facadeTexture() {
   return canvasTex(256, 512, (g) => {
     g.fillStyle = '#E8ECE7'; g.fillRect(0, 0, 256, 512)
@@ -91,13 +124,32 @@ function label(html: string, cls = 'sim-label') {
   return { obj: new CSS2DObject(div), div }
 }
 
+const ORBIT_AMP = 0.35
+// Widen the lens on narrow and portrait viewports so the whole block stays in frame.
+const fovFor = (aspect: number) => (aspect < 0.8 ? 64 : aspect < 1.25 ? 46 : 38)
+const UP = new THREE.Vector3(0, 1, 0)
+
 /* ---------- the simulation ---------- */
 export class AquiferSim {
   private renderer: THREE.WebGLRenderer
   private labels: CSS2DRenderer
   private scene = new THREE.Scene()
   private camera: THREE.PerspectiveCamera
-  private controls: OrbitControls
+  private controls: OrbitControls | null = null
+  private target = new THREE.Vector3()
+  private night: boolean
+  private cinematic: boolean
+  private lineColor: string
+  // render loop gating: only while on screen, tab visible and not paused by the caller
+  private onScreen = true
+  private paused = false
+  private io: IntersectionObserver | null = null
+  // gentle back-and-forth orbit around the current view (cinematic hero only)
+  private orbitRate = 0
+  private orbitPhase = 0
+  private orbitMix = 0
+  private still = false
+  private lastTag = new Map<string, string>()
   private clock = new THREE.Clock()
   private raf = 0
   private ro: ResizeObserver
@@ -124,15 +176,20 @@ export class AquiferSim {
   private dryColor = new THREE.Color('#EAF1EF')
   private wetColor = new THREE.Color('#CBD5D8')
 
-  constructor(private host: HTMLElement) {
+  constructor(private host: HTMLElement, opts: SimOptions = {}) {
     const w = host.clientWidth, h = host.clientHeight
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.cinematic = !!opts.cinematic
+    this.night = this.cinematic || !!opts.night
+    this.lineColor = this.night ? '#A9BAB6' : '#253A38'
+    if (this.night) { this.dryColor.set('#05090B'); this.wetColor.set('#0A1A22') }
+    const small = window.innerWidth < 768
+    this.renderer = new THREE.WebGLRenderer({ antialias: !(this.cinematic && small), alpha: false, powerPreference: 'high-performance' })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.cinematic ? 1.5 : 2))
     this.renderer.setSize(w, h)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.05
-    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.enabled = !(this.cinematic && small)
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.domElement.setAttribute('aria-label', '3D cutaway of the aquifer under Green Meadows')
     host.appendChild(this.renderer.domElement)
@@ -140,32 +197,58 @@ export class AquiferSim {
     this.labels = new CSS2DRenderer()
     this.labels.setSize(w, h)
     Object.assign(this.labels.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none' })
+    if (opts.cinematic || opts.night) this.labels.domElement.classList.add('sim-night')
     host.appendChild(this.labels.domElement)
 
-    this.camera = new THREE.PerspectiveCamera(w / h < 1.25 ? 46 : 38, w / h, 0.5, 600)
+    this.camera = new THREE.PerspectiveCamera(fovFor(w / h), w / h, 0.5, 600)
     const v = VIEWS.overview
     this.camera.position.set(...v.pos)
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement)
-    this.controls.target.set(...v.target)
-    this.controls.enableDamping = true
-    this.controls.dampingFactor = 0.08
-    this.controls.minDistance = 18
-    this.controls.maxDistance = 140
-    this.controls.maxPolarAngle = Math.PI * 0.62
-    this.controls.addEventListener('start', () => { this.camAnim = null })
+    this.target.set(...v.target)
+    if (!this.cinematic) {
+      this.controls = new OrbitControls(this.camera, this.renderer.domElement)
+      this.controls.target = this.target
+      this.controls.enableDamping = true
+      this.controls.dampingFactor = 0.08
+      this.controls.minDistance = 18
+      this.controls.maxDistance = 140
+      this.controls.maxPolarAngle = Math.PI * 0.62
+      this.controls.addEventListener('start', () => { this.camAnim = null })
+    } else {
+      this.labels.domElement.style.display = 'none'
+      this.orbitRate = 0.05
+      this.orbitMix = 1
+    }
 
     this.scene.background = this.dryColor.clone()
     this.build()
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(host)
-    this.raf = requestAnimationFrame(this.tick)
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.io = new IntersectionObserver(([e]) => { this.onScreen = e.isIntersecting; this.syncLoop() })
+      this.io.observe(host)
+    }
+    document.addEventListener('visibilitychange', this.syncLoop)
+    this.syncLoop()
+  }
+
+  /* ---------- render loop gating ---------- */
+  private get shouldRun() { return this.onScreen && !this.paused && !document.hidden }
+  private syncLoop = () => {
+    if (this.shouldRun && !this.raf) {
+      this.clock.getDelta() // drop the time spent paused
+      this.raf = requestAnimationFrame(this.tick)
+    } else if (!this.shouldRun && this.raf) {
+      cancelAnimationFrame(this.raf)
+      this.raf = 0
+    }
   }
 
   /* ---------- scene construction ---------- */
   private build() {
     const s = this.scene
-    s.add(new THREE.HemisphereLight('#F4F8F6', '#8B7F6E', 1.1))
-    const sun = new THREE.DirectionalLight('#FFF6E8', 1.6)
+    s.add(this.night ? new THREE.HemisphereLight('#9DB7C6', '#4A3E33', 1.25) : new THREE.HemisphereLight('#F4F8F6', '#8B7F6E', 1.1))
+    // By night the key light is a cool moon; the cut faces stay readable.
+    const sun = this.night ? new THREE.DirectionalLight('#C6D9E8', 1.35) : new THREE.DirectionalLight('#FFF6E8', 1.6)
     sun.position.set(30, 50, 25)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
@@ -204,10 +287,10 @@ export class AquiferSim {
     s.add(bottom)
 
     // Block outline and layer boundaries on the glass faces
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, -BOTTOM_Y, D)), new THREE.LineBasicMaterial({ color: '#253A38', transparent: true, opacity: 0.45 }))
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, -BOTTOM_Y, D)), new THREE.LineBasicMaterial({ color: this.lineColor, transparent: true, opacity: this.night ? 0.3 : 0.45 }))
     edges.position.y = BOTTOM_Y / 2
     s.add(edges)
-    const bmat = new THREE.LineDashedMaterial({ color: '#253A38', dashSize: 0.8, gapSize: 0.6, transparent: true, opacity: 0.35 })
+    const bmat = new THREE.LineDashedMaterial({ color: this.lineColor, dashSize: 0.8, gapSize: 0.6, transparent: true, opacity: 0.35 })
     for (const m of [3, 22]) {
       const y = yOf(m)
       const pts = [new THREE.Vector3(-W / 2, y, D / 2), new THREE.Vector3(W / 2, y, D / 2), new THREE.Vector3(W / 2, y, -D / 2)]
@@ -227,7 +310,7 @@ export class AquiferSim {
   private buildSurface() {
     const s = this.scene
     // Opaque ground behind the wells, glass strip in front so you can look into the aquifer.
-    const groundMat = new THREE.MeshStandardMaterial({ color: '#B7C6AE', roughness: 1 })
+    const groundMat = new THREE.MeshStandardMaterial({ color: this.night ? '#3C4A3E' : '#B7C6AE', roughness: 1 })
     const backDepth = 17 // opaque ground up to z = -3; glass from there to the front
     const ground = new THREE.Mesh(new THREE.BoxGeometry(W, 0.6, backDepth), groundMat)
     ground.position.set(0, -0.3, -D / 2 + backDepth / 2)
@@ -239,16 +322,21 @@ export class AquiferSim {
     glass.renderOrder = 6
     s.add(glass)
     // Road
-    const road = new THREE.Mesh(new THREE.BoxGeometry(W, 0.62, 3), new THREE.MeshStandardMaterial({ color: '#A3ABA7', roughness: 0.9 }))
+    const road = new THREE.Mesh(new THREE.BoxGeometry(W, 0.62, 3), new THREE.MeshStandardMaterial({ color: this.night ? '#2B3134' : '#A3ABA7', roughness: 0.9 }))
     road.position.set(0, -0.29, -9)
     road.receiveShadow = true
     s.add(road)
 
     // Green Meadows towers
-    const facade = facadeTexture()
+    const facade = this.night ? null : facadeTexture()
+    const lit = this.night ? nightFacade() : null
+    const roof = this.night ? '#2A3236' : '#C9CFCB'
+    const wall = () => lit
+      ? new THREE.MeshStandardMaterial({ map: lit.map, emissive: '#FFFFFF', emissiveMap: lit.glow, emissiveIntensity: 1.1, roughness: 0.85 })
+      : new THREE.MeshStandardMaterial({ map: facade, roughness: 0.8 })
     const towers: [number, number, number][] = [[-19, -14, 11], [-9, -14.5, 13], [1, -14, 10]]
     for (const [x, z, h] of towers) {
-      const mats = [0, 1, 2, 3, 4, 5].map((i) => (i === 2 ? new THREE.MeshStandardMaterial({ color: '#C9CFCB' }) : i === 3 ? new THREE.MeshStandardMaterial({ color: '#C9CFCB' }) : new THREE.MeshStandardMaterial({ map: facade, roughness: 0.8 })))
+      const mats = [0, 1, 2, 3, 4, 5].map((i) => (i === 2 || i === 3 ? new THREE.MeshStandardMaterial({ color: roof }) : wall()))
       const b = new THREE.Mesh(new THREE.BoxGeometry(6, h, 6), mats)
       b.position.set(x, h / 2, z)
       b.castShadow = true
@@ -274,7 +362,7 @@ export class AquiferSim {
 
     // Trees
     const trunk = new THREE.MeshStandardMaterial({ color: '#6B5440' })
-    const leaf = new THREE.MeshStandardMaterial({ color: '#5E8C68', roughness: 0.9 })
+    const leaf = new THREE.MeshStandardMaterial({ color: this.night ? '#2F5240' : '#5E8C68', roughness: 0.9 })
     const r = rand(42)
     for (let i = 0; i < 14; i++) {
       const x = 14 + r() * 14, z = -18 + r() * 9
@@ -360,12 +448,12 @@ export class AquiferSim {
   private buildEnvelope() {
     for (const key of ['p05', 'p95'] as const) {
       const g = this.envelope[key]
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: '#6DABA4', transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }))
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: this.night ? '#3FD6CB' : '#6DABA4', transparent: true, opacity: this.night ? 0.07 : 0.1, side: THREE.DoubleSide, depthWrite: false }))
       plane.rotation.x = -Math.PI / 2
       plane.renderOrder = 4
       const rect = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(-W / 2, 0, -D / 2), new THREE.Vector3(W / 2, 0, -D / 2), new THREE.Vector3(W / 2, 0, D / 2), new THREE.Vector3(-W / 2, 0, D / 2),
-      ]), new THREE.LineDashedMaterial({ color: '#347A61', dashSize: 1, gapSize: 0.7 }))
+      ]), new THREE.LineDashedMaterial({ color: this.night ? '#3FD6CB' : '#347A61', dashSize: 1, gapSize: 0.7, transparent: true, opacity: this.night ? 0.55 : 1 }))
       rect.computeLineDistances()
       const l = label(key === 'p05' ? 'P5 · optimistic' : 'P95 · pessimistic', 'sim-label sim-label-ghost')
       l.obj.position.set(key === 'p05' ? -W / 2 + 7 : -W / 2 + 24, 0, D / 2)
@@ -395,7 +483,7 @@ export class AquiferSim {
   }
 
   private buildRuler() {
-    const mat = new THREE.LineBasicMaterial({ color: '#253A38', transparent: true, opacity: 0.6 })
+    const mat = new THREE.LineBasicMaterial({ color: this.lineColor, transparent: true, opacity: this.night ? 0.4 : 0.6 })
     for (let m = 0; m <= BOTTOM_M; m += 10) {
       const y = yOf(m)
       const tick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(W / 2, y, D / 2), new THREE.Vector3(W / 2 + 1.2, y, D / 2)]), mat)
@@ -452,11 +540,16 @@ export class AquiferSim {
 
   /* ---------- public API ---------- */
   update(input: SimInput) {
+    if (this.cinematic) input = { ...input, labels: false }
     this.input = input
     this.ensureWells(input.wells)
     for (const w of input.wells) {
+      // Called on every scroll frame by the landing page, so only touch materials and DOM when the status changes.
+      const key = `${w.status}|${w.name}`
+      if (this.lastTag.get(w.id) === key) continue
+      this.lastTag.set(w.id, key)
       const m = this.wellMeshes.get(w.id)!
-      const c = STATUS_COLOR[w.status]
+      const c = (this.night ? STATUS_COLOR_NIGHT : STATUS_COLOR)[w.status]
       ;(m.ring.material as THREE.MeshStandardMaterial).color.set(c)
       ;(m.ring.material as THREE.MeshStandardMaterial).emissive.set(c)
       ;(m.pump.material as THREE.MeshStandardMaterial).color.set(c)
@@ -473,13 +566,37 @@ export class AquiferSim {
 
   setView(v: View) {
     const p = VIEWS[v]
-    this.camAnim = { from: this.camera.position.clone(), to: new THREE.Vector3(...p.pos), tf: this.controls.target.clone(), tt: new THREE.Vector3(...p.target), k: 0 }
+    this.camAnim = { from: this.camera.position.clone(), to: new THREE.Vector3(...p.pos), tf: this.target.clone(), tt: new THREE.Vector3(...p.target), k: 0 }
   }
+
+  /** Puts the camera between two views (t = 0..1). Sets position directly: the caller (scroll) owns the motion. */
+  setCameraLerp(a: View, b: View, t: number) {
+    this.camAnim = null
+    const A = VIEWS[a], B = VIEWS[b]
+    const k = Math.min(1, Math.max(0, t))
+    this.camera.position.set(A.pos[0] + (B.pos[0] - A.pos[0]) * k, A.pos[1] + (B.pos[1] - A.pos[1]) * k, A.pos[2] + (B.pos[2] - A.pos[2]) * k)
+    this.target.set(A.target[0] + (B.target[0] - A.target[0]) * k, A.target[1] + (B.target[1] - A.target[1]) * k, A.target[2] + (B.target[2] - A.target[2]) * k)
+  }
+
+  /**
+   * Slow orbit around the current view, peak speed radPerSec. It sways +-0.35 rad rather than circling,
+   * so the glass front of the block always faces the viewer. 0 eases the camera back onto its view.
+   */
+  setAutoOrbit(radPerSec: number) { this.orbitRate = Math.max(0, radPerSec) }
+
+  /** Freeze time-based motion (flowing water, pulsing rings, eased water level). Used for reduced motion. */
+  setStill(still: boolean) { this.still = still }
+
+  pause() { this.paused = true; this.syncLoop() }
+  resume() { this.paused = false; this.syncLoop() }
 
   dispose() {
     cancelAnimationFrame(this.raf)
+    this.raf = 0
     this.ro.disconnect()
-    this.controls.dispose()
+    this.io?.disconnect()
+    document.removeEventListener('visibilitychange', this.syncLoop)
+    this.controls?.dispose()
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.geometry) m.geometry.dispose()
@@ -497,7 +614,7 @@ export class AquiferSim {
     if (!w || !h) return
     this.camera.aspect = w / h
     // Widen the lens on narrow containers so the whole block stays in frame.
-    this.camera.fov = w / h < 1.25 ? 46 : 38
+    this.camera.fov = fovFor(w / h)
     this.camera.updateProjectionMatrix()
     this.renderer.setSize(w, h)
     this.labels.setSize(w, h)
@@ -513,15 +630,18 @@ export class AquiferSim {
 
   private tick = () => {
     this.raf = requestAnimationFrame(this.tick)
-    const dt = Math.min(this.clock.getDelta(), 0.05)
+    const realDt = Math.min(this.clock.getDelta(), 0.05)
+    // Still mode: nothing moves on its own, and eased values snap to their targets.
+    const dt = this.still ? 0 : realDt
+    const ease = (rate: number) => (this.still ? 1 : Math.min(1, dt * rate))
     this.t += dt
     const inp = this.input
     if (inp) {
-      this.curDtw += (inp.dtw - this.curDtw) * Math.min(1, dt * 5)
+      this.curDtw += (inp.dtw - this.curDtw) * ease(5)
       const live: { x: number; z: number; a: number }[] = []
       for (const w of inp.wells) {
         const on = this.pumping(w) && inp.showCones
-        const a = this.amps.get(w.id)! + ((on ? w.s0 : 0) - this.amps.get(w.id)!) * Math.min(1, dt * 3)
+        const a = this.amps.get(w.id)! + ((on ? w.s0 : 0) - this.amps.get(w.id)!) * ease(3)
         this.amps.set(w.id, a)
         live.push({ x: w.x, z: w.z, a })
         const m = this.wellMeshes.get(w.id)!
@@ -583,7 +703,7 @@ export class AquiferSim {
         cpp.needsUpdate = true
       }
       const bg = this.scene.background as THREE.Color
-      bg.lerp(inp.monsoon ? this.wetColor : this.dryColor, Math.min(1, dt * 2))
+      bg.lerp(inp.monsoon ? this.wetColor : this.dryColor, ease(2))
     }
 
     if (this.camAnim) {
@@ -591,11 +711,26 @@ export class AquiferSim {
       a.k = Math.min(1, a.k + dt / 1.1)
       const e = 1 - Math.pow(1 - a.k, 3)
       this.camera.position.lerpVectors(a.from, a.to, e)
-      this.controls.target.lerpVectors(a.tf, a.tt, e)
+      this.target.lerpVectors(a.tf, a.tt, e)
       if (a.k >= 1) this.camAnim = null
     }
-    this.controls.update()
+    if (this.controls) {
+      this.controls.update()
+      this.renderer.render(this.scene, this.camera)
+      this.labels.render(this.scene, this.camera)
+      return
+    }
+    // Cinematic: the camera sits at the scroll-set base position, swayed around the target by the auto-orbit.
+    this.orbitMix += ((this.orbitRate > 0 ? 1 : 0) - this.orbitMix) * (this.still ? 1 : Math.min(1, realDt * 1.5))
+    if (this.orbitRate > 0 && !this.still) this.orbitPhase += (realDt * this.orbitRate) / ORBIT_AMP
+    const ang = ORBIT_AMP * Math.sin(this.orbitPhase) * this.orbitMix
+    const base = this.camera.position.clone()
+    if (ang) {
+      const off = base.clone().sub(this.target).applyAxisAngle(UP, ang)
+      this.camera.position.copy(this.target).add(off)
+    }
+    this.camera.lookAt(this.target)
     this.renderer.render(this.scene, this.camera)
-    this.labels.render(this.scene, this.camera)
+    this.camera.position.copy(base)
   }
 }

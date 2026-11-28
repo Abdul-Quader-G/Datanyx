@@ -1,4 +1,4 @@
-// Small seeded random helpers so every reload shows the same demo city.
+// Small seeded random helpers so every reload shows the same simulated city.
 export function mulberry32(seed: number) {
   let a = seed >>> 0
   return () => {

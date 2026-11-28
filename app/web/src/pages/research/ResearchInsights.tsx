@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { CiHistogram, FanChart } from '../../components/charts'
 import HexMap, { type Metric } from '../../components/HexMap'
 import HexPanel from '../../components/HexPanel'
-import { Card, ConfidenceBadge, DataKind, Details, Explain, Fresh, PageHeader, SectionTitle } from '../../components/ui'
+import { Card, ConfidenceBadge, DataKind, Details, Explain, PageHeader, SectionTitle } from '../../components/ui'
 import { CELLS, CELL_BY_ID, DEMO_RUN_ID, OBS_WELLS } from '../../data/city'
 import { useStore } from '../../lib/store'
 
@@ -24,7 +24,7 @@ export default function ResearchInsights() {
 
   return (
     <div>
-      <PageHeader eyebrow="Research & Insights" title="Where is the evidence weakest?" meta={<><Fresh iso={DEMO_RUN_ID} label="Model run" /><DataKind kind="Model estimate" /></>}>
+      <PageHeader title="Where is the evidence weakest?" fresh={{ iso: DEMO_RUN_ID, kind: 'Model estimate' }}>
         Value of information = priority × (1 − confidence). It points to stressed areas where a new monitoring well would improve decisions most.
       </PageHeader>
 
@@ -38,7 +38,7 @@ export default function ResearchInsights() {
                   <button onClick={() => setSel(c.h3)} className="grid w-full grid-cols-[28px_1fr_auto] items-center gap-3 rounded-ctl px-3 py-2.5 text-left hover:bg-canvas">
                     <span className="num text-sm font-semibold text-muted">{i + 1}</span>
                     <span className="min-w-0"><span className="block truncate text-[15px] font-medium text-slate">{c.locality}</span><span className="num block text-[13px] text-muted">priority {c.pri} · nearest data {c.nearest_obs_km} km · <span className="font-mono">…{c.h3.slice(5, 10)}</span></span></span>
-                    <span className="num text-lg font-semibold text-[#5E4B92]">{c.voi}</span>
+                    <span className="num text-lg font-semibold text-voi">{c.voi}</span>
                   </button>
                 </li>
               ))}
@@ -49,7 +49,7 @@ export default function ResearchInsights() {
 
       <SectionTitle sub="Bands must mean something: interval coverage is checked separately in each band">Confidence diagnostics</SectionTitle>
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <Card title="Confidence Index across hexes" subtitle={`${OBS_WELLS.length} monitoring wells feed this demo`}>
+        <Card title="Confidence Index across hexes" subtitle={`${OBS_WELLS.length} monitoring wells feed this model`}>
           <CiHistogram values={CELLS.map((c) => c.ci)} />
           <div className="mt-3 flex flex-wrap gap-4 text-sm">
             {(['High', 'Medium', 'Low'] as const).map((b) => <span key={b} className="flex items-center gap-2"><ConfidenceBadge band={b} short /><span className="num text-slate-2">{bands[b]} hexes ({Math.round((bands[b] / CELLS.length) * 100)}%)</span></span>)}

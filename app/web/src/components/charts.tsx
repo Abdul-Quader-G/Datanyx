@@ -3,20 +3,40 @@ import type { EChartsOption } from 'echarts'
 import { buildFanChart, buildStorage } from '../data/community'
 import type { Borewell, Bundle, DivisionForecast } from '../data/types'
 import { shortDate } from '../lib/format'
+import { useDark } from '../lib/theme'
+import { STORY } from '../lib/tokens'
 
-// Chart tokens: readable 12–13px Inter labels, subtle grid, consistent palette.
-const C = { forest: '#174D3A', emerald: '#347A61', teal: '#6DABA4', sage: '#A5BBA8', slate: '#253A38', muted: '#64736E', line: '#E4EAE5', coral: '#B54A36', amber: '#C98B2B' }
-const AX = { color: C.muted, fontFamily: 'Inter, sans-serif', fontSize: 12 }
-const GRID = { lineStyle: { color: '#EDF1EE' } }
-const TIP = {
-  backgroundColor: '#FFFFFF', borderColor: C.line, borderWidth: 1, padding: [10, 12],
-  textStyle: { color: C.slate, fontFamily: 'Inter, sans-serif', fontSize: 13 },
-  extraCssText: 'box-shadow:0 12px 28px -10px rgba(37,58,56,.25);border-radius:10px;',
+// Chart tokens: readable 12–13px labels, subtle grid, consistent palette. Two themes: light (HowItWorks and
+// any light surface) and dark (every workspace): transparent background, glass-line grid, ink-3 axis text,
+// water in aqua, risk lines in amber/ember (DESIGN.md §5, §11).
+const LIGHT = {
+  C: { forest: '#174D3A', emerald: '#347A61', teal: '#6DABA4', sage: '#A5BBA8', slate: '#253A38', muted: '#64736E', line: '#E4EAE5', coral: '#B54A36', amber: '#C98B2B' },
+  grid: '#EDF1EE', tipBg: '#FFFFFF', tipShadow: 'box-shadow:0 12px 28px -10px rgba(37,58,56,.25);border-radius:10px;',
+  band: { f95: 'rgba(109,171,164,0.18)', f95i: 'rgba(109,171,164,0.35)', f50: 'rgba(52,122,97,0.26)', f50i: 'rgba(52,122,97,0.5)', risk: 'rgba(181,74,54,0.12)', riski: 'rgba(181,74,54,0.3)', water: 'rgba(109,171,164,0.22)', wateri: 'rgba(109,171,164,0.45)', range: 'rgba(109,171,164,0.35)' },
 }
-const LABEL = (color = C.slate) => ({ ...AX, color, fontSize: 12, fontWeight: 500 as const })
+const DARK = {
+  C: { forest: STORY.aqua, emerald: STORY.aqua, teal: STORY.aquaDeep, sage: STORY.ink3, slate: STORY.ink2, muted: STORY.ink3, line: STORY.glassLine, coral: STORY.ember, amber: STORY.amber },
+  grid: 'rgba(255,255,255,0.06)', tipBg: STORY.night2, tipShadow: 'border-radius:14px;backdrop-filter:blur(12px);',
+  band: { f95: 'rgba(63,214,203,0.14)', f95i: 'rgba(63,214,203,0.3)', f50: 'rgba(63,214,203,0.28)', f50i: 'rgba(63,214,203,0.5)', risk: 'rgba(232,105,46,0.16)', riski: 'rgba(232,105,46,0.35)', water: 'rgba(63,214,203,0.2)', wateri: 'rgba(63,214,203,0.4)', range: 'rgba(63,214,203,0.3)' },
+}
+function chartTheme(dark: boolean) {
+  const t = dark ? DARK : LIGHT
+  const C = t.C
+  const AX = { color: C.muted, fontFamily: 'Inter, sans-serif', fontSize: 12 }
+  const GRID = { lineStyle: { color: t.grid } }
+  const TIP = {
+    backgroundColor: t.tipBg, borderColor: C.line, borderWidth: 1, padding: [10, 12],
+    textStyle: { color: dark ? STORY.ink : C.slate, fontFamily: 'Inter, sans-serif', fontSize: 13 },
+    extraCssText: t.tipShadow,
+  }
+  const LABEL = (color: string = C.slate) => ({ ...AX, color, fontSize: 12, fontWeight: 500 as const })
+  return { C, AX, GRID, TIP, LABEL, BAND: t.band }
+}
+const useChartTheme = () => chartTheme(useDark())
 
 /** Depth-to-water fan chart (P5/P25/P50/P75/P95). Depth increases downward, like a borehole log. */
 export function FanChart({ narrowed = false, intakes = [] as { label: string; depth: number }[], height = 340 }) {
+  const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
   const { history, forecast } = buildFanChart(narrowed)
   const dates = [...history.map((h) => h.date), ...forecast.slice(1).map((f) => f.date)]
   const nH = history.length
@@ -42,9 +62,9 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
     yAxis: { type: 'value', inverse: true, min: 20, max: 52, name: 'Metres below ground', nameLocation: 'start', nameGap: 12, nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
     series: [
       { type: 'line', data: pad(f.map((p) => p.p05)), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
-      { name: '90% range (P5–P95)', type: 'line', data: pad(f.map((p) => +(p.p95 - p.p05).toFixed(2))), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(109,171,164,0.18)' }, itemStyle: { color: 'rgba(109,171,164,0.35)' }, silent: true },
+      { name: '90% range (P5–P95)', type: 'line', data: pad(f.map((p) => +(p.p95 - p.p05).toFixed(2))), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.f95 }, itemStyle: { color: BAND.f95i }, silent: true },
       { type: 'line', data: pad(f.map((p) => p.p25)), stack: 'b50', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
-      { name: '50% range (P25–P75)', type: 'line', data: pad(f.map((p) => +(p.p75 - p.p25).toFixed(2))), stack: 'b50', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(52,122,97,0.26)' }, itemStyle: { color: 'rgba(52,122,97,0.5)' }, silent: true },
+      { name: '50% range (P25–P75)', type: 'line', data: pad(f.map((p) => +(p.p75 - p.p25).toFixed(2))), stack: 'b50', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.f50 }, itemStyle: { color: BAND.f50i }, silent: true },
       { name: 'Model history', type: 'line', data: [...history.map((h) => h.p50), ...Array(f.length - 1).fill(null)], symbol: 'none', lineStyle: { color: C.muted, width: 1.6 }, itemStyle: { color: C.muted } },
       {
         name: 'Median forecast (P50)', type: 'line', data: pad(f.map((p) => p.p50)), symbol: 'none', lineStyle: { color: C.forest, width: 2.4 }, itemStyle: { color: C.forest },
@@ -64,22 +84,24 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
 }
 
 /** Storage simulation (spec §6.7): stored water over 14 days, with and without booking tankers. */
-export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label = 'No action' }: { withTankers: boolean; netDraw?: number; height?: number; label?: string }) {
+/** `compact`: small inline version (no legend, axis name or marker label), e.g. inside a chat card. */
+export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label = 'No action', compact = false }: { withTankers: boolean; netDraw?: number; height?: number; label?: string; compact?: boolean }) {
+  const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
   const base = buildStorage(netDraw, false)
   const alt = buildStorage(netDraw, true)
   const option: EChartsOption = {
     animationDuration: 500,
-    grid: { left: 48, right: 16, top: 26, bottom: 54 },
-    legend: { type: 'scroll', bottom: 0, left: 0, itemWidth: 16, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate } },
+    grid: compact ? { left: 34, right: 8, top: 10, bottom: 22 } : { left: 48, right: 16, top: 26, bottom: 54 },
+    legend: compact ? { show: false } : { type: 'scroll', bottom: 0, left: 0, itemWidth: 16, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate } },
     tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => (v == null ? '' : `${v} kL`) },
-    xAxis: { type: 'category', data: base.map((r) => shortDate(r.date)), boundaryGap: false, axisLabel: { ...AX, interval: 2 }, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
-    yAxis: { type: 'value', min: 0, max: 180, name: 'Kilolitres stored', nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
+    xAxis: { type: 'category', data: base.map((r) => shortDate(r.date)), boundaryGap: false, axisLabel: { ...AX, interval: compact ? 4 : 2, fontSize: compact ? 10 : 12 }, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
+    yAxis: { type: 'value', min: 0, max: 180, interval: compact ? 90 : undefined, name: compact ? undefined : 'Kilolitres stored', nameTextStyle: { ...AX, align: 'left' }, axisLabel: { ...AX, fontSize: compact ? 10 : 12 }, splitLine: GRID },
     series: [
       { type: 'line', data: base.map((r) => r.p10), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, tooltip: { show: false } },
-      { name: `Likely range, ${label.toLowerCase()}`, type: 'line', data: base.map((r) => +(r.p90 - r.p10).toFixed(1)), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(181,74,54,0.12)' }, itemStyle: { color: 'rgba(181,74,54,0.3)' }, tooltip: { show: false } },
+      { name: `Likely range, ${label.toLowerCase()}`, type: 'line', data: base.map((r) => +(r.p90 - r.p10).toFixed(1)), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.risk }, itemStyle: { color: BAND.riski }, tooltip: { show: false } },
       {
         name: `${label} (median)`, type: 'line', data: base.map((r) => r.p50), symbol: 'none', lineStyle: { color: C.coral, width: 2.2 }, itemStyle: { color: C.coral },
-        markLine: { silent: true, symbol: 'none', data: [{ xAxis: 4, lineStyle: { color: C.slate, type: 'dashed' }, label: { formatter: 'Order by 12 Mar', ...LABEL(), position: 'insideEndTop' } }] },
+        markLine: { silent: true, symbol: 'none', data: [{ xAxis: 4, lineStyle: { color: C.slate, type: 'dashed' }, label: compact ? { show: false } : { formatter: 'Order by 12 Mar', ...LABEL(), position: 'insideEndTop' } }] },
       },
       ...(withTankers ? [{ name: 'Tankers booked by 12 Mar', type: 'line' as const, data: alt.map((r) => r.p50), symbol: 'circle', symbolSize: 5, lineStyle: { color: C.emerald, width: 2.2 }, itemStyle: { color: C.emerald } }] : []),
     ],
@@ -89,6 +111,7 @@ export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label 
 
 /** Tanker demand with P10–P90 band and delivery capacity (spec §6.8). */
 export function DemandChart({ d: div, height = 320, horizon = 28 }: { d: DivisionForecast; height?: number; horizon?: number }) {
+  const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
   const d = { ...div, forecast: div.forecast.slice(0, horizon) }
   const hist = d.history.slice(-28)
   const dates = [...hist.map((h) => h.date), ...d.forecast.map((f) => f.date)]
@@ -103,7 +126,7 @@ export function DemandChart({ d: div, height = 320, horizon = 28 }: { d: Divisio
     yAxis: { type: 'value', scale: true, name: 'Bookings per day', nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
     series: [
       { type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p10)], stack: 'q', symbol: 'none', lineStyle: { opacity: 0 }, tooltip: { show: false } },
-      { name: 'Forecast range (P10–P90)', type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p90 - f.p10)], stack: 'q', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: 'rgba(109,171,164,0.22)' }, itemStyle: { color: 'rgba(109,171,164,0.45)' }, tooltip: { show: false } },
+      { name: 'Forecast range (P10–P90)', type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p90 - f.p10)], stack: 'q', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.water }, itemStyle: { color: BAND.wateri }, tooltip: { show: false } },
       { name: 'Booked', type: 'line', data: [...hist.map((h) => h.bookings), ...nul(d.forecast.length)], symbol: 'none', lineStyle: { color: C.muted, width: 1.6 }, itemStyle: { color: C.muted } },
       {
         name: 'Median forecast (P50)', type: 'line', data: [...nul(n), ...d.forecast.map((f) => f.p50)], symbol: 'none', lineStyle: { color: C.forest, width: 2.2 }, itemStyle: { color: C.forest },
@@ -119,6 +142,7 @@ export function DemandChart({ d: div, height = 320, horizon = 28 }: { d: Divisio
 
 /** Failure probability by horizon for each borewell (spec §6.6). */
 export function FailureChart({ wells, height = 240 }: { wells: Borewell[]; height?: number }) {
+  const { C, AX, GRID, TIP } = useChartTheme()
   const option: EChartsOption = {
     animationDuration: 500,
     grid: { left: 44, right: 12, top: 20, bottom: 54 },
@@ -137,6 +161,7 @@ export function FailureChart({ wells, height = 240 }: { wells: Borewell[]; heigh
 
 /** Intervention comparison: median extra days with the P10–P90 range (spec §6.9). */
 export function BundleChart({ bundles, height = 220 }: { bundles: Bundle[]; height?: number }) {
+  const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
   const labels = bundles.map((b) => `${b.id} · ${b.title}`)
   const option: EChartsOption = {
     animationDuration: 500,
@@ -146,7 +171,7 @@ export function BundleChart({ bundles, height = 220 }: { bundles: Bundle[]; heig
     yAxis: { type: 'category', data: labels, inverse: true, axisLabel: { ...AX, fontSize: 13, color: C.slate }, axisTick: { show: false }, axisLine: { show: false } },
     series: [
       { type: 'bar', stack: 'r', data: bundles.map((b) => b.days_p10), itemStyle: { color: 'transparent' }, barWidth: 14, silent: true },
-      { type: 'bar', stack: 'r', data: bundles.map((b) => b.days_p90 - b.days_p10), itemStyle: { color: 'rgba(109,171,164,0.35)', borderRadius: 7 }, barWidth: 14, silent: true },
+      { type: 'bar', stack: 'r', data: bundles.map((b) => b.days_p90 - b.days_p10), itemStyle: { color: BAND.range, borderRadius: 7 }, barWidth: 14, silent: true },
       { type: 'scatter', data: bundles.map((b) => b.days_p50), symbol: 'rect', symbolSize: [4, 22], itemStyle: { color: C.forest }, label: { show: true, position: 'right', formatter: (p) => (Number(p.value) > 0 ? `+${p.value}` : 'next monsoon'), ...LABEL(), fontSize: 13 } },
     ],
   }
@@ -155,6 +180,7 @@ export function BundleChart({ bundles, height = 220 }: { bundles: Bundle[]; heig
 
 /** Distribution of Confidence Index values across hexes. */
 export function CiHistogram({ values, height = 220 }: { values: number[]; height?: number }) {
+  const { C, AX, GRID, TIP, LABEL } = useChartTheme()
   const bins = Array.from({ length: 10 }, (_, i) => ({ lo: i / 10, n: 0 }))
   values.forEach((v) => { bins[Math.min(9, Math.floor(v * 10))].n++ })
   const option: EChartsOption = {
@@ -171,7 +197,9 @@ export function CiHistogram({ values, height = 220 }: { values: number[]; height
   return <ReactECharts option={option} style={{ height }} notMerge />
 }
 
-export function Sparkline({ values, color = C.emerald, height = 36 }: { values: number[]; color?: string; height?: number }) {
+export function Sparkline({ values, color: colorProp, height = 36 }: { values: number[]; color?: string; height?: number }) {
+  const { C } = useChartTheme()
+  const color = colorProp ?? C.emerald
   const option: EChartsOption = {
     animation: false,
     grid: { left: 0, right: 0, top: 3, bottom: 3 },

@@ -19,7 +19,7 @@ export default function AlertsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Alerts & Notifications" title="What needs attention">
+      <PageHeader title="What needs attention">
         Each alert says what is happening, how sure the model is, and what to do. Alerts open at one threshold and clear at a lower one, so nobody is messaged every hour.
       </PageHeader>
 
@@ -58,7 +58,7 @@ export default function AlertsPage() {
                 {['Serilingampally division', 'Gachibowli–Madhapur division', 'Kukatpally division', 'Top 10 priority hexes', 'All of GHMC'].map((s) => <option key={s}>{s}</option>)}
               </select>
               <label className="mt-5 block text-sm font-medium text-slate" htmlFor="adv-text">Message</label>
-              <textarea id="adv-text" rows={6} value={text} onChange={(e) => setText(e.target.value)} className="mt-1.5 w-full rounded-ctl border border-line px-3.5 py-3 text-[15px] leading-relaxed text-slate focus:border-emerald/50 focus:outline-none" />
+              <textarea id="adv-text" rows={6} value={text} onChange={(e) => setText(e.target.value)} className="mt-1.5 w-full rounded-ctl border border-line bg-canvas px-3.5 py-3 text-[15px] leading-relaxed text-slate focus:border-emerald/50 focus:outline-none" />
               <p className="mt-1 text-right text-[13px] text-muted">{text.length} characters</p>
               <Button variant="primary" icon={Megaphone} className="mt-3 w-full" onClick={() => setToast(`Advisory published to ${scope}. RWAs see it within the hour.`)}>Publish advisory</Button>
             </Card>

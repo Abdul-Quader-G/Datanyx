@@ -1,41 +1,17 @@
 import clsx from 'clsx'
 import { Box, Camera, CloudRain, Eye, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, DataKind, Explain, Fresh, PageHeader, Segmented, Switch } from '../components/ui'
+import { Badge, Button, Card, Dropdown, Explain, FreshLine, Segmented, Switch } from '../components/ui'
 import { DEMO_RUN_ID } from '../data/city'
-import { addDays, buildFanChart } from '../data/community'
+import { addDays } from '../data/community'
 import { dayDate } from '../lib/format'
-import { AquiferSim, type View, type WellInput, type WellStatus } from '../sim/aquifer'
-
-const ONSET = 92 // median monsoon onset, days after 8 Mar (≈ 8 June)
-const HORIZON = 182
-const FAN = buildFanChart().forecast
-
-// Positions in scene units (1 unit = 10 m). BW2 and BW3 are 70 m apart (spec §12.1).
-const WELLS = [
-  { id: 'BW2', name: 'Borewell 2', x: 4, z: -4, intake: 46, depth: 58 },
-  { id: 'BW3', name: 'Borewell 3', x: 11, z: -4, intake: 60, depth: 85 },
-  { id: 'BW1', name: 'Borewell 1', x: -15, z: -5, intake: 120, depth: 150 },
-]
-
-/** Status follows the model's failure windows (spec §6.6, §12.2) so the scene matches the rest of the app. */
-function statusOf(id: string, day: number, stagger: boolean, dtw: number): WellStatus {
-  if (id === 'BW1') return 'Running'
-  const [risk, fail] = id === 'BW2' ? [21, stagger ? 52 : 41] : [63, stagger ? 124 : 118]
-  if (day < risk) return 'Running'
-  if (day < fail) return 'At risk'
-  if (day > ONSET + 20 && dtw < (id === 'BW2' ? 39 : 52)) return 'Recovered'
-  return 'Dry'
-}
-
-function rainy(day: number) {
-  if (day === 70 || day === 71) return true // isolated pre-monsoon storm
-  if (day < ONSET) return false
-  const x = Math.sin(day * 12.9898) * 43758.5453
-  return x - Math.floor(x) < 0.62
-}
+import { AquiferSim, SIM_SWATCH, type View, type WellStatus } from '../sim/aquifer'
+import { FAN, HORIZON, ONSET, rainy, wellsAt, type StoryWell } from '../sim/story'
 
 const TONE: Record<WellStatus, 'green' | 'amber' | 'red' | 'brand'> = { Running: 'green', 'At risk': 'amber', Dry: 'red', Recovered: 'brand' }
+// HUD status colours: fixed meaning scale (running = aqua, at risk = amber, dry = critical)
+const HUD_TONE: Record<WellStatus, string> = { Running: 'text-risk-low', 'At risk': 'text-risk-med', Dry: 'text-risk-crit', Recovered: 'text-risk-low' }
+const GLASS = 'border border-line bg-night/60 backdrop-blur-[12px]'
 
 export default function Simulation() {
   const host = useRef<HTMLDivElement>(null)
@@ -51,30 +27,21 @@ export default function Simulation() {
   const [labels, setLabels] = useState(true)
   const [view, setView] = useState<View>('overview')
 
-  const d = Math.min(HORIZON, Math.floor(day))
+  // Clamp to the forecast range: FAN has days 0..HORIZON only.
+  const d = Math.max(0, Math.min(HORIZON, Math.floor(day)))
   const f = FAN[d]
   const pitsGain = pits && d > ONSET ? Math.min(0.6, (d - ONSET) * 0.012) : 0 // illustrative recharge credit
   const dtw = +(f.p50 - pitsGain).toFixed(2)
   const monsoon = d >= ONSET
   const raining = rainy(d)
-  const wells: (WellInput & { h: number; peak: number })[] = useMemo(() => {
-    const st = WELLS.map((w) => statusOf(w.id, d, stagger, dtw))
-    const bw2On = st[0] !== 'Dry', bw3On = st[1] !== 'Dry'
-    return WELLS.map((w, i) => {
-      // Peak drawdown at the well (spec §12.2): 4.5 m when BW2 and BW3 pump together, 2.1 m when staggered or alone.
-      const together = !stagger && bw2On && bw3On
-      const peak = w.id === 'BW1' ? 1.8 : st[i] === 'Dry' ? 0 : together ? 4.5 : 2.1
-      const s0 = w.id === 'BW1' ? 1.8 : together ? 3.9 : 2.1
-      return { ...w, status: st[i], s0, peak, h: Math.max(0, +(w.intake - (dtw + peak)).toFixed(1)) }
-    })
-  }, [d, stagger, dtw])
+  const wells: StoryWell[] = useMemo(() => wellsAt(d, stagger, dtw), [d, stagger, dtw])
 
   useEffect(() => {
     if (!host.current) return
     try {
       const c = document.createElement('canvas')
       if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('no webgl')
-      sim.current = new AquiferSim(host.current)
+      sim.current = new AquiferSim(host.current, { night: true })
     } catch {
       setWebgl(false)
     }
@@ -87,19 +54,23 @@ export default function Simulation() {
 
   useEffect(() => { sim.current?.setView(view) }, [view])
 
-  // Timeline: about 30 seconds for 26 weeks at 1×.
+  // Timeline: about 30 seconds for 26 weeks at 1×. Time accumulates in a local; React only hears about whole days.
+  const dayNow = useRef(day)
+  dayNow.current = day
   useEffect(() => {
     if (!playing) return
     let raf = 0
-    let last = performance.now()
+    // Start the clock from the first frame's own timestamp: a rAF timestamp can be earlier than
+    // performance.now() at effect time, which gave a negative dt, day -1 and FAN[-1] (a crash).
+    let last = -1
+    let pos = dayNow.current
     const step = (t: number) => {
-      const dt = (t - last) / 1000
+      const dt = last < 0 ? 0 : Math.max(0, (t - last) / 1000)
       last = t
-      setDay((x) => {
-        const n = x + dt * 6 * +speed
-        if (n >= HORIZON) { setPlaying(false); return HORIZON }
-        return n
-      })
+      pos = Math.min(HORIZON, pos + dt * 6 * +speed)
+      const whole = Math.floor(pos)
+      if (whole !== dayNow.current) { dayNow.current = whole; setDay(whole) }
+      if (pos >= HORIZON) { setPlaying(false); return }
       raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
@@ -108,117 +79,126 @@ export default function Simulation() {
 
   const markers = [
     { day: 4, label: 'Order tankers' },
-    { day: stagger ? 52 : 41, label: 'Borewell 2 median failure' },
-    { day: ONSET, label: 'Monsoon onset' },
-    { day: stagger ? 124 : 118, label: 'Borewell 3 median failure' },
+    { day: stagger ? 52 : 41, label: 'BW2 median failure' },
+    { day: ONSET, label: 'Monsoon' },
+    { day: stagger ? 124 : 118, label: 'BW3 median failure' },
   ]
 
   return (
     <div>
-      <PageHeader
-        eyebrow="3D Aquifer Simulation · Green Meadows"
-        title="See the water table move"
-        meta={<><Fresh iso={DEMO_RUN_ID} label="Forecast run" /><DataKind kind="Forecast" /><DataKind kind="Synthetic" /></>}
-        actions={<Segmented<View> label="Camera" value={view} onChange={setView} options={[{ value: 'overview', label: 'Overview' }, { value: 'section', label: 'Cross-section' }, { value: 'well', label: 'Borewell 2' }]} />}
-      >
-        A cutaway of the hard-rock aquifer under Green Meadows. Press play to run the median forecast through the dry season and the monsoon. Drag to rotate, scroll to zoom.
-      </PageHeader>
+      <h1 className="sr-only">3D twin: see the water table move under Green Meadows</h1>
 
-      <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
-        <div className="min-w-0 space-y-4">
-          <div className="relative h-[640px] overflow-hidden rounded-card border border-line bg-[#EAF1EF] shadow-card">
-            <div ref={host} className="absolute inset-0" />
-            {!webgl && (
-              <div className="absolute inset-0 grid place-items-center p-8 text-center">
-                <div><Box size={28} className="mx-auto text-muted" /><p className="mt-3 text-md font-medium text-slate">3D view needs WebGL</p><p className="mt-1 text-sm text-muted">Turn on hardware acceleration in your browser settings, or try another browser.</p></div>
-              </div>
-            )}
-            <div className="pointer-events-none absolute left-4 top-4 rounded-card border border-line bg-surface/95 px-4 py-3 shadow-lift backdrop-blur">
-              <p className="text-[13px] text-muted">Day {d} of {HORIZON}</p>
-              <p className="text-xl font-semibold text-slate">{dayDate(addDays('2027-03-08', d))}</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <Badge tone={monsoon ? 'info' : 'amber'}>{monsoon ? 'Monsoon' : 'Dry season'}</Badge>
-                {raining && <Badge tone="info"><CloudRain size={14} /> Raining</Badge>}
-              </div>
-              <p className="mt-2.5 text-[13px] text-muted">Water table, P5–P95</p>
-              <p className="num text-md font-semibold text-slate">{(f.p05 - pitsGain).toFixed(1)}–{(f.p95 - pitsGain).toFixed(1)} m <span className="font-normal text-muted">median {dtw.toFixed(1)} m</span></p>
-            </div>
-            {stagger && (
-              <div className="pointer-events-none absolute right-4 top-4 rounded-ctl bg-surface/95 px-3 py-2 text-[13px] text-slate-2 shadow-lift">Staggered: Borewell 2 06:00–09:00 · Borewell 3 17:00–20:00</div>
-            )}
+      {/* The canvas takes the full content width; every control floats on it in glass */}
+      <div className="relative h-[calc(100vh-160px)] min-h-[560px] overflow-hidden rounded-[20px] border border-line bg-night">
+        {/* `isolate`: the 3D labels set their own z-index; keep them under the glass controls */}
+        <div ref={host} className="absolute inset-0 isolate" />
+        {!webgl && (
+          <div className="absolute inset-0 grid place-items-center p-8 text-center">
+            <div><Box size={28} className="mx-auto text-ink-3" /><p className="mt-3 text-md font-medium text-ink">3D view needs WebGL</p><p className="mt-1 text-sm text-ink-2">Turn on hardware acceleration in your browser settings, or try another browser.</p></div>
           </div>
+        )}
 
-          <Card bodyClass="!pt-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button variant="primary" icon={playing ? Pause : Play} onClick={() => { if (day >= HORIZON) setDay(0); setPlaying(!playing) }} className="w-28">{playing ? 'Pause' : day >= HORIZON ? 'Replay' : 'Play'}</Button>
-              <Button variant="ghost" icon={RotateCcw} onClick={() => { setPlaying(false); setDay(0) }}>Reset</Button>
-              <Segmented label="Playback speed" value={speed} onChange={setSpeed} options={[{ value: '1', label: '1×' }, { value: '2', label: '2×' }, { value: '4', label: '4×' }]} />
-              <span className="ml-auto text-sm text-muted">About 6 forecast days per second at 1×</span>
-            </div>
-            <div className="relative mt-6 pb-12">
-              <label htmlFor="sim-day" className="sr-only">Forecast day</label>
-              <input id="sim-day" type="range" min={0} max={HORIZON} step={1} value={d} onChange={(e) => { setPlaying(false); setDay(+e.target.value) }} className="w-full" />
-              {markers.map((m) => (
-                <button key={m.label} onClick={() => { setPlaying(false); setDay(m.day) }} className="group absolute top-7 -translate-x-1/2 text-center" style={{ left: `${(m.day / HORIZON) * 100}%` }} title={`Jump to day ${m.day}`}>
-                  <span className="mx-auto block h-3 w-0.5 bg-line-strong group-hover:bg-emerald" />
-                  <span className="mt-1 block whitespace-nowrap text-xs text-muted group-hover:text-forest">{m.label}<br /><span className="num">day {m.day}</span></span>
-                </button>
-              ))}
-            </div>
-          </Card>
+        {/* Toolbar (top-left) */}
+        <div className="absolute left-3 right-3 top-3 z-10 flex flex-wrap items-center gap-1.5 sm:right-auto">
+          <div className={clsx(GLASS, 'flex flex-wrap items-center gap-1.5 rounded-[22px] p-1.5')}>
+            <Button variant="primary" size="sm" icon={playing ? Pause : Play} onClick={() => { if (day >= HORIZON) setDay(0); setPlaying(!playing) }} className="w-[104px]">{playing ? 'Pause' : day >= HORIZON ? 'Replay' : 'Play'}</Button>
+            <Segmented label="Playback speed" value={speed} onChange={setSpeed} options={[{ value: '1', label: '1×' }, { value: '2', label: '2×' }, { value: '4', label: '4×' }]} />
+            <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => { setPlaying(false); setDay(0) }}>Reset</Button>
+            <span className="mx-0.5 hidden h-6 w-px bg-line sm:block" aria-hidden />
+            <Dropdown label="Try a change" id="sim-change">
+              <div className="space-y-2.5">
+                <Switch id="sim-stagger" on={stagger} onChange={setStagger} label="Stagger Borewells 2 and 3" sub="Cones stop overlapping; Borewell 2 lasts longer" />
+                <Switch id="sim-pits" on={pits} onChange={setPits} label="Three recharge pits" sub="Feed rain into the aquifer once the monsoon starts" />
+              </div>
+            </Dropdown>
+            <Dropdown label="Show" id="sim-show">
+              <div className="space-y-2.5">
+                <div>
+                  <p className="hud mb-2 text-muted">Camera</p>
+                  <Segmented<View> label="Camera" value={view} onChange={setView} options={[{ value: 'overview', label: 'Overview' }, { value: 'section', label: 'Cross-section' }, { value: 'well', label: 'Borewell 2' }]} />
+                </div>
+                <Switch id="sim-range" on={showRange} onChange={setShowRange} label="Forecast range (P5–P95)" sub="Ghost layers above and below the median" />
+                <Switch id="sim-cones" on={showCones} onChange={setShowCones} label="Drawdown cones" sub="Water pulled down around pumping wells" />
+                <Switch id="sim-labels" on={labels} onChange={setLabels} label="Labels" />
+              </div>
+            </Dropdown>
+          </div>
         </div>
 
-        <div className="space-y-5">
-          <Card title="Borewells" subtitle="Status follows the model's median failure day">
-            <ul className="space-y-3">
-              {wells.map((w) => (
-                <li key={w.id} className="rounded-ctl bg-canvas p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-md font-semibold text-slate">{w.name}</span>
-                    <Badge tone={TONE[w.status]}>{w.status}</Badge>
-                  </div>
-                  <dl className="mt-2 grid grid-cols-3 gap-2 text-[13px]">
-                    <div><dt className="text-muted">Pump intake</dt><dd className="num font-semibold text-slate">{w.intake} m</dd></div>
-                    <div><dt className="text-muted">Drawdown</dt><dd className="num font-semibold text-slate">{w.peak} m</dd></div>
-                    <div><dt className="text-muted">Water above pump</dt><dd className={clsx('num font-semibold', w.status === 'Dry' ? 'text-risk-high' : w.h < 5 ? 'text-risk-med' : 'text-slate')}>{w.status === 'Dry' ? '—' : `${w.h} m`}</dd></div>
-                  </dl>
+        {/* Context (top-right) */}
+        <div className="pointer-events-none absolute right-3 top-3 hidden flex-col items-end gap-2 lg:flex">
+          <div className={clsx(GLASS, 'rounded-full px-4 py-2')}>
+            <FreshLine iso={DEMO_RUN_ID} label="Green Meadows · forecast run" extra={<span>· Simulated</span>} />
+          </div>
+          {stagger && <div className={clsx(GLASS, 'hud rounded-full px-3.5 py-2 text-slate-2')}>Staggered: Borewell 2 06:00–09:00 · Borewell 3 17:00–20:00</div>}
+        </div>
+
+        {/* Timeline + HUD (bottom) */}
+        <div className={clsx(GLASS, 'absolute inset-x-3 bottom-3 z-10 rounded-[20px] px-4 pb-3 pt-3 sm:px-5')}>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2" aria-live="off">
+            <p className="hud text-slate">Day <span className="num">{d}</span> of {HORIZON} <span className="text-muted">·</span> {dayDate(addDays('2027-03-08', d))}</p>
+            <span className="flex items-center gap-2">
+              <Badge tone={monsoon ? 'info' : 'amber'}>{monsoon ? 'Monsoon' : 'Dry season'}</Badge>
+              {raining && <Badge tone="info"><CloudRain size={14} /> Raining</Badge>}
+            </span>
+            <p className="hud text-muted">Water table <span className="text-aqua">{(f.p05 - pitsGain).toFixed(1)}–{(f.p95 - pitsGain).toFixed(1)} m</span> · median <span className="text-slate">{dtw.toFixed(1)} m</span></p>
+            <ul className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {wells.slice().sort((a, b) => a.name.localeCompare(b.name)).map((w) => (
+                <li key={w.id} className={clsx('hud flex items-center gap-1.5', HUD_TONE[w.status])}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden /><span className="text-slate-2">{w.name.replace('Borewell ', 'BW')}</span> {w.status}
                 </li>
               ))}
             </ul>
-          </Card>
-
-          <Card title="Try a change">
-            <div className="space-y-3">
-              <Switch id="sim-stagger" on={stagger} onChange={setStagger} label="Stagger Borewells 2 and 3" sub="Cones stop overlapping; Borewell 2 lasts longer" />
-              <Switch id="sim-pits" on={pits} onChange={setPits} label="Three recharge pits" sub="Feed rain into the aquifer once the monsoon starts" />
-            </div>
-          </Card>
-
-          <Card title="Show">
-            <div className="space-y-3">
-              <Switch id="sim-range" on={showRange} onChange={setShowRange} label="Forecast range (P5–P95)" sub="Ghost layers above and below the median" />
-              <Switch id="sim-cones" on={showCones} onChange={setShowCones} label="Drawdown cones" sub="Water pulled down around pumping wells" />
-              <Switch id="sim-labels" on={labels} onChange={setLabels} label="Labels" />
-            </div>
-          </Card>
-
-          <Card title="Legend">
-            <ul className="space-y-2.5 text-sm text-slate-2">
-              <li className="flex items-center gap-3"><span className="h-4 w-6 rounded bg-[#8A6A49]" />Topsoil and fill (0–3 m)</li>
-              <li className="flex items-center gap-3"><span className="h-4 w-6 rounded bg-[#C8A57A]" />Weathered granite (3–22 m)</li>
-              <li className="flex items-center gap-3"><span className="h-4 w-6 rounded bg-[#7F8A91]" />Fractured granite (22 m and deeper)</li>
-              <li className="flex items-center gap-3"><span className="h-4 w-6 rounded bg-[#4FA3C4]" />Saturated zone (groundwater)</li>
-              <li className="flex items-center gap-3"><span className="h-4 w-6 rounded border border-dashed border-emerald bg-teal/20" />Forecast range P5–P95</li>
-              <li className="flex items-center gap-3"><span className="h-3 w-3 rounded-full bg-risk-low" /><span className="h-3 w-3 rounded-full bg-[#C98B2B]" /><span className="h-3 w-3 rounded-full bg-risk-high" />Running · at risk · dry</li>
-            </ul>
-          </Card>
+          </div>
+          <div className="relative mt-2 pb-9">
+            <label htmlFor="sim-day" className="sr-only">Forecast day</label>
+            <input id="sim-day" type="range" min={0} max={HORIZON} step={1} value={d} onChange={(e) => { setPlaying(false); setDay(+e.target.value) }} className="w-full" />
+            {markers.map((m) => (
+              <button key={m.label} onClick={() => { setPlaying(false); setDay(m.day) }} className={clsx('group absolute top-7', m.day / HORIZON < 0.06 ? 'text-left' : '-translate-x-1/2 text-center')} style={{ left: `${(m.day / HORIZON) * 100}%` }} title={`Jump to day ${m.day}: ${m.label}`}>
+                <span className={clsx('block h-2.5 w-px bg-line-strong transition-colors duration-150 group-hover:bg-accent', m.day / HORIZON >= 0.06 && 'mx-auto')} />
+                <span className="hud mt-0.5 hidden whitespace-nowrap text-[10px] text-muted transition-colors duration-150 group-hover:text-slate sm:block">{m.label} · {m.day}</span>
+                <span className="hud mt-0.5 block text-[10px] text-muted sm:hidden">{m.day}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-3 md:grid-cols-3">
+      {/* Below the canvas: borewell details, legend, explanations (unchanged content) */}
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card title="Borewells" subtitle="Status follows the model's median failure day">
+          <ul className="grid gap-3 md:grid-cols-3">
+            {wells.map((w) => (
+              <li key={w.id} className="rounded-[14px] bg-canvas p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-md font-semibold text-slate">{w.name}</span>
+                  <Badge tone={TONE[w.status]}>{w.status}</Badge>
+                </div>
+                <dl className="mt-2 grid grid-cols-3 gap-2 text-[13px]">
+                  <div><dt className="text-muted">Pump intake</dt><dd className="num font-semibold text-slate">{w.intake} m</dd></div>
+                  <div><dt className="text-muted">Drawdown</dt><dd className="num font-semibold text-slate">{w.peak} m</dd></div>
+                  <div><dt className="text-muted">Water above pump</dt><dd className={clsx('num font-semibold', w.status === 'Dry' ? 'text-risk-high' : w.h < 5 ? 'text-risk-med' : 'text-slate')}>{w.status === 'Dry' ? '—' : `${w.h} m`}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card title="Legend">
+          <ul className="space-y-2.5 text-sm text-slate-2">
+            <li className="flex items-center gap-3"><span className="h-4 w-6 rounded" style={{ background: SIM_SWATCH.topsoil }} />Topsoil and fill (0–3 m)</li>
+            <li className="flex items-center gap-3"><span className="h-4 w-6 rounded" style={{ background: SIM_SWATCH.weathered }} />Weathered granite (3–22 m)</li>
+            <li className="flex items-center gap-3"><span className="h-4 w-6 rounded" style={{ background: SIM_SWATCH.fractured }} />Fractured granite (22 m and deeper)</li>
+            <li className="flex items-center gap-3"><span className="h-4 w-6 rounded" style={{ background: SIM_SWATCH.water }} />Saturated zone (groundwater)</li>
+            <li className="flex items-center gap-3"><span className="h-4 w-6 rounded border border-dashed border-emerald bg-teal/20" />Forecast range P5–P95</li>
+            <li className="flex items-center gap-3"><span className="h-3 w-3 rounded-full bg-risk-low" /><span className="h-3 w-3 rounded-full bg-risk-med" /><span className="h-3 w-3 rounded-full bg-risk-crit" />Running · at risk · dry</li>
+          </ul>
+        </Card>
+      </div>
+
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
         <Explain><b>Why Borewell 2 fails first:</b> its pump sits at 46 m, only a few metres below the water table. When Borewell 3 runs at the same time, the two cones overlap and pull the water at Borewell 2 down 4.5 m.</Explain>
         <Explain><b>Staggering</b> keeps the same daily volume but runs the pumps at different hours, so each cone recovers. Drawdown at Borewell 2 falls to 2.1 m and its median failure moves from day 41 to day 52.</Explain>
-        <Explain><Eye size={14} className="mr-1 inline" /><b>Vertical scale is exaggerated</b> so metres of change are visible. Layers, depths and well positions are illustrative; the water-table path is the median forecast for this hex. <Camera size={14} className="ml-1 inline" /> Drag to rotate.</Explain>
+        <Explain><Eye size={14} className="mr-1 inline" /><b>Vertical scale is exaggerated</b> so metres of change are visible. Layers, depths and well positions are illustrative; the water-table path is the median forecast for this hex. <Camera size={14} className="ml-1 inline" /> Drag to rotate, scroll to zoom.</Explain>
       </div>
     </div>
   )

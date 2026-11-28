@@ -2,7 +2,7 @@ import { cellToBoundary, cellToLatLng, greatCircleDistance, gridDisk, latLngToCe
 import type { Cell, CiBand } from './types'
 import { clamp, hashString, mulberry32, normal, round } from './rng'
 
-// Demo scenario: the spec's worked example date (§12).
+// Scenario date: the spec's worked example (§12).
 export const DEMO_RUN_ID = '2027-03-08T07:00:00+05:30'
 export const DEMO_DATE = '2027-03-08'
 

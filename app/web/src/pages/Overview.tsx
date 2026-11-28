@@ -2,10 +2,10 @@ import { Activity, AlertTriangle, ArrowRight, Droplets, Gauge, Hexagon, MapPin, 
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import HexMap from '../components/HexMap'
-import { Badge, Card, ConfidenceBadge, DataKind, Fresh, Kpi, LevelBadge, SectionTitle } from '../components/ui'
-import { CELLS, DEMO_RUN_ID, GM_HEX } from '../data/city'
+import { Badge, Card, ConfidenceBadge, DataKind, Kpi, LevelBadge, SectionTitle } from '../components/ui'
+import { CELLS, GM_HEX } from '../data/city'
 import { BOREWELLS, RESILIENCE } from '../data/community'
-import { DATA_AS_OF, DIVISION_FORECASTS } from '../data/operations'
+import { DATA_AS_OF } from '../data/operations'
 import { alertsFor } from '../lib/alerts'
 import { dayDate, timeAgo } from '../lib/format'
 import { ROLE_BY_ID } from '../lib/roles'
@@ -14,19 +14,16 @@ import type { Role } from '../data/types'
 
 function Spotlight({ role }: { role: Role }) {
   const top = [...CELLS].sort((a, b) => a.rank_p50 - b.rank_p50)[0]
-  const gap = [...DIVISION_FORECASTS].sort((a, b) => b.gap_72h - a.gap_72h)[0]
   const voi = [...CELLS].sort((a, b) => b.voi - a.voi)[0]
   const map: Record<Role, { title: string; value: string; body: string; to: string; cta: string }> = {
     rwa: { title: 'Green Meadows · GM-014', value: 'About 5 days of water', body: `41% chance the tank runs dry within 7 days. Order tankers by ${dayDate(RESILIENCE.order_by)}.`, to: '/rwa', cta: 'Open Community Resilience' },
     board: { title: 'Highest priority this week', value: `${top.locality} · PRI ${top.pri}`, body: `Rank ${top.rank_p50} (likely ${top.rank_p10}–${top.rank_p90}). ${CELLS.filter((c) => c.pri >= 70).length} hexes score 70 or more.`, to: '/board', cta: 'Open Action Priorities' },
-    tanker: { title: 'Largest 72-hour capacity gap', value: `${gap.division}`, body: `About ${gap.gap_72h} bookings short over 3 days (probability ${Math.round(gap.p_gap * 100)}%).`, to: '/tanker', cta: 'Open Tanker Intelligence' },
     research: { title: 'Best place for the next monitoring well', value: voi.locality, body: `Value of information ${voi.voi}. Priority ${voi.pri} with nearest data ${voi.nearest_obs_km} km away.`, to: '/research', cta: 'Open Research & Insights' },
-    admin: { title: 'Platform status', value: 'Run finished 07:04', body: 'One data gap open: Jubilee Hills recorder silent for 52 hours.', to: '/admin', cta: 'Open System Health' },
   }
   const s = map[role]
   return (
-    <div className="flex h-full flex-col rounded-card bg-forest p-6 text-white">
-      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-white/70">Your next decision</p>
+    <div className="flex h-full flex-col rounded-card bg-forest p-6 text-white dark:rounded-[20px] dark:border dark:border-accent/30 dark:bg-accent/[0.12]">
+      <p className="hud text-white/70 dark:text-accent">Your next decision</p>
       <p className="mt-3 text-sm text-white/80">{s.title}</p>
       <p className="mt-1 text-2xl font-semibold leading-tight">{s.value}</p>
       <p className="mt-3 text-[15px] leading-relaxed text-white/85">{s.body}</p>
@@ -52,9 +49,9 @@ export default function Overview() {
     <div>
       {/* Hero */}
       <section className="grid gap-5 xl:grid-cols-[1fr_340px]">
-        <div className="rounded-card border border-line bg-surface p-7 shadow-card sm:p-8">
+        <div className="glass-top rounded-card border border-line bg-surface p-7 shadow-card sm:p-8 dark:rounded-[20px]">
           <p className="eyebrow">Hyderabad · GHMC · {ROLE_BY_ID[r].label}</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate sm:text-4xl">Groundwater Intelligence for Hyderabad</h1>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.02em] text-slate sm:text-4xl">Groundwater intelligence for Hyderabad</h1>
           <p className="mt-3 max-w-2xl text-lg leading-relaxed text-slate-2">Understand neighbourhood water stress. Forecast what comes next. Act before wells run dry.</p>
           <dl className="mt-7 grid gap-x-8 gap-y-5 border-t border-line pt-6 sm:grid-cols-2 lg:grid-cols-4">
             <div>
@@ -83,13 +80,13 @@ export default function Overview() {
       </section>
 
       {/* KPIs */}
-      <SectionTitle sub="Computed from the latest daily run. Synthetic demo data where marked.">Key indicators</SectionTitle>
+      <SectionTitle sub="Computed from the latest daily run. Simulated data where marked.">Key indicators</SectionTitle>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Kpi icon={Hexagon} label="Monitored H3 cells" value={CELLS.length} context={`Resolution 8 across GHMC; ${pilot} pilot hexes at full data.`} foot={<Fresh iso={DEMO_RUN_ID} label="Run" />} />
-        <Kpi icon={AlertTriangle} label="High-priority zones" value={high} tone="alert" context="Hexes with an Action Priority Index of 70 or more." foot={<Fresh iso={DEMO_RUN_ID} label="Run" />} />
-        <Kpi icon={Waves} label="Borewells at elevated risk" value={`${riskyWells} of ${BOREWELLS.length}`} context={`Registered pilot wells above 50% pre-monsoon failure risk. ${hazardHexes} hexes have high hazard.`} foot={<div className="flex flex-wrap items-center gap-2"><Fresh iso={DATA_AS_OF['Community logs']} label="Logs" /><DataKind kind="Synthetic" /></div>} />
-        <Kpi icon={Droplets} label="Communities under stress" value={`1 of 1`} context="Reporting communities with under 7 days of water: Green Meadows (≈ 5 days)." foot={<div className="flex flex-wrap items-center gap-2"><Fresh iso={DATA_AS_OF['Community logs']} label="Logs" /><DataKind kind="Synthetic" /></div>} />
-        <Kpi icon={ShieldCheck} label="Model confidence" value={confHM} unit="%" context="Share of hexes rated Medium or High confidence. The rest are shown as ranges only." foot={<Fresh iso={DEMO_RUN_ID} label="Run" />} />
+        <Kpi icon={Hexagon} label="Monitored H3 cells" value={CELLS.length} context={`Resolution 8 across GHMC; ${pilot} pilot hexes at full data.`} />
+        <Kpi icon={AlertTriangle} label="High-priority zones" value={high} tone="alert" context="Hexes with an Action Priority Index of 70 or more." />
+        <Kpi icon={Waves} label="Borewells at elevated risk" value={`${riskyWells} of ${BOREWELLS.length}`} context={`Registered pilot wells above 50% pre-monsoon failure risk. ${hazardHexes} hexes have high hazard.`} foot={<DataKind kind="Simulated" />} />
+        <Kpi icon={Droplets} label="Communities under stress" value={`1 of 1`} context="Reporting communities with under 7 days of water: Green Meadows (≈ 5 days)." foot={<DataKind kind="Simulated" />} />
+        <Kpi icon={ShieldCheck} label="Model confidence" value={confHM} unit="%" context="Share of hexes rated Medium or High confidence. The rest are shown as ranges only." />
       </div>
 
       {/* Map + priorities */}
@@ -139,7 +136,7 @@ export default function Overview() {
             <li className="flex items-start gap-3"><DataKind kind="Observed" /><span className="text-slate-2">Measured by a recorder, sensor or survey.</span></li>
             <li className="flex items-start gap-3"><DataKind kind="Model estimate" /><span className="text-slate-2">The twin's best estimate for today, with a range.</span></li>
             <li className="flex items-start gap-3"><DataKind kind="Forecast" /><span className="text-slate-2">Future values, always shown as a range first.</span></li>
-            <li className="flex items-start gap-3"><DataKind kind="Synthetic" /><span className="text-slate-2">Generated for this demo; not a real-world record.</span></li>
+            <li className="flex items-start gap-3"><DataKind kind="Simulated" /><span className="text-slate-2">Generated for this scenario; not a real-world record.</span></li>
             <li className="flex items-start gap-3"><Badge tone="brand">High · Medium · Low</Badge><span className="text-slate-2">Confidence, from how much nearby recent data exists.</span></li>
           </ul>
         </Card>

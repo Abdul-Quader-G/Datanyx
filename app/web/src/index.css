@@ -2,6 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------- Theme variables ----------
+ * Workspace tokens as RGB triples (+ optional alpha) so `.dark` can remap them to the Story palette.
+ * Meaning colours under .dark follow DESIGN.md §5: low = aqua, medium = amber, high = ember, critical = #FF4D3D.
+ */
+:root {
+  --c-canvas: 247 248 245; --c-soft: 240 243 239; --c-surface: 255 255 255; --c-mist: 234 240 239;
+  --c-line: 228 234 229; --c-line-strong: 211 220 213;
+  --c-forest: 23 77 58; --c-forest-600: 30 92 70; --c-forest-50: 232 240 236;
+  --c-emerald: 52 122 97; --c-emerald-50: 235 243 239; --c-emerald-100: 211 230 220;
+  --c-sage: 165 187 168; --c-sage-50: 241 245 241; --c-teal: 109 171 164; --c-teal-50: 234 244 242;
+  --c-slate: 37 58 56; --c-slate-2: 63 82 79; --c-muted: 100 115 110;
+  --c-risk-low: 61 122 85; --c-risk-lowbg: 230 241 233; --c-risk-med: 154 100 18; --c-risk-medbg: 251 241 221;
+  --c-risk-high: 181 74 54; --c-risk-highbg: 251 233 228; --c-risk-crit: 138 42 33; --c-risk-critbg: 246 225 222;
+  --c-risk-info: 63 101 133; --c-risk-infobg: 231 238 244;
+  --c-voi: 94 75 146;
+  --accent: 52 122 97;
+  --r-card: 14px; --r-ctl: 10px;
+  --shadow-card: 0 1px 2px rgba(37, 58, 56, 0.04);
+  --shadow-lift: 0 6px 20px -8px rgba(37, 58, 56, 0.18);
+  --shadow-pop: 0 16px 40px -12px rgba(37, 58, 56, 0.28);
+}
+.dark {
+  color-scheme: dark;
+  --c-canvas: 255 255 255; --a-canvas: 0.03;
+  --c-soft: 255 255 255; --a-soft: 0.05;
+  --c-surface: 255 255 255; --a-surface: 0.04;      /* glass */
+  --c-mist: 255 255 255; --a-mist: 0.05;
+  --c-line: 255 255 255; --a-line: 0.09;            /* glass-line */
+  --c-line-strong: 255 255 255; --a-line-strong: 0.16;
+  --c-slate: 234 242 240; --c-slate-2: 169 186 182; --c-muted: 138 155 151; /* ink, ink-2, ink-3 (lifted for small text) */
+  /* Brand greens follow the workspace accent */
+  --c-forest: var(--accent); --c-forest-600: var(--accent); --c-forest-50: var(--accent); --a-forest-50: 0.12;
+  --c-emerald: var(--accent); --c-emerald-50: var(--accent); --a-emerald-50: 0.12; --c-emerald-100: var(--accent); --a-emerald-100: 0.24;
+  --c-sage: 110 128 124; --c-sage-50: 255 255 255; --a-sage-50: 0.04;
+  --c-teal: 63 214 203; --c-teal-50: 63 214 203; --a-teal-50: 0.1;
+  /* Meaning colours: fixed, never tinted by the workspace hue */
+  --c-risk-low: 63 214 203; --c-risk-lowbg: 63 214 203; --a-risk-lowbg: 0.12;
+  --c-risk-med: 245 165 36; --c-risk-medbg: 245 165 36; --a-risk-medbg: 0.13;
+  --c-risk-high: 232 105 46; --c-risk-highbg: 232 105 46; --a-risk-highbg: 0.15;
+  --c-risk-crit: 255 77 61; --c-risk-critbg: 255 77 61; --a-risk-critbg: 0.15;
+  --c-risk-info: 147 183 230; --c-risk-infobg: 147 183 230; --a-risk-infobg: 0.12;
+  --c-voi: 176 162 222;
+  --shadow-card: none; --shadow-lift: none; --shadow-pop: none;
+  --r-card: 20px; --r-ctl: 12px;
+}
+/* Workspace hues (DESIGN.md §5): set by the signed-in role on the workspace root.
+   Only the ambient glows and the accent tint change. */
+.ws-rwa { --accent: 52 211 153; --glow-a: rgba(52, 211, 153, 0.18); --glow-b: rgba(63, 214, 203, 0.14); }      /* living water */
+.ws-board { --accent: 59 130 246; --glow-a: rgba(59, 130, 246, 0.18); --glow-b: rgba(63, 214, 203, 0.14); }    /* operations */
+.ws-research { --accent: 99 102 241; --glow-a: rgba(99, 102, 241, 0.18); --glow-b: rgba(63, 214, 203, 0.14); } /* analysis */
+
 @layer base {
   html, body, #root { height: 100%; }
   html { -webkit-text-size-adjust: 100%; }
@@ -12,9 +63,13 @@
     font-feature-settings: "cv11", "ss01";
   }
   h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
-  :focus-visible { outline: 2px solid #347A61; outline-offset: 2px; border-radius: 8px; }
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 8px; }
   button { -webkit-tap-highlight-color: transparent; }
   ::selection { background: #D3E6DC; }
+  /* Story pages: dark overscroll and selection */
+  html.story, html.story body { background-color: theme('colors.night.DEFAULT'); }
+  html.story ::selection { background: rgba(63, 214, 203, 0.3); color: theme('colors.ink.DEFAULT'); }
+  .dark ::selection { background: rgb(var(--accent) / 0.3); color: theme('colors.ink.DEFAULT'); }
 }
 
 @layer components {
@@ -28,14 +83,68 @@
     @apply animate-shimmer rounded-ctl;
   }
   .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.08em] text-emerald; }
+  /* On dark, eyebrows are HUD labels in the workspace accent */
+  .dark .eyebrow { @apply hud text-accent; font-weight: 500; }
+  .dark .hatch { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0 1.5px, transparent 1.5px 6px); }
+  .dark .skeleton { background: linear-gradient(90deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.08) 120px, rgba(255,255,255,0.04) 240px); background-size: 800px 100%; }
+  /* Workspace ambient glows (static): role hue top-left, aqua bottom-right */
+  .glow-ws-a { background-image: radial-gradient(60% 50% at 0% 0%, var(--glow-a), transparent 70%); }
+  .glow-ws-b { background-image: radial-gradient(60% 50% at 100% 100%, var(--glow-b), transparent 70%); }
+  /* Glass card top highlight, tinted by the accent */
+  .dark .glass-top { box-shadow: inset 0 1px 0 rgb(var(--accent) / 0.14); }
+
+  /* ---------- Story mode (DESIGN.md §5–6) ---------- */
+  /* Static glow layers: amber (dryness) top-left, aqua (water) bottom-right. Never animated. */
+  .glow-amber { background-image: radial-gradient(60% 50% at 0% 0%, rgba(245, 165, 36, 0.22), transparent 70%); }
+  .glow-aqua { background-image: radial-gradient(60% 50% at 100% 100%, rgba(63, 214, 203, 0.18), transparent 70%); }
+  .glow-card { background-image: radial-gradient(90% 70% at 50% 0%, rgba(63, 214, 203, 0.14), transparent 70%); }
+  /* Film grain over the whole page so the gradients don't look digital. */
+  .grain {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+  /* Instrument readouts: DAY 41 · WATER TABLE 41.2 M */
+  .hud {
+    font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-weight: 500;
+    font-size: 12px;
+    line-height: 16px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The one gradient-text phrase per screen. */
+  .text-dry {
+    background-image: linear-gradient(90deg, theme('colors.amber'), theme('colors.ember'));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .glass-card {
+    @apply rounded-[20px] border border-glass-line bg-glass;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .display { @apply font-display font-bold uppercase; letter-spacing: -0.02em; line-height: 0.95; }
 }
 
 .maplibregl-ctrl-attrib { font-size: 11px; }
 .maplibregl-ctrl-group { border-radius: 10px !important; box-shadow: 0 1px 2px rgba(37,58,56,.08) !important; border: 1px solid #E4EAE5; overflow: hidden; }
 .maplibregl-ctrl-group button { width: 34px !important; height: 34px !important; }
-.maplibregl-canvas:focus-visible { outline: 2px solid #347A61; }
+.maplibregl-canvas:focus-visible { outline: 2px solid rgb(var(--accent)); }
+/* Map controls in glass on dark */
+.dark .maplibregl-ctrl-group { background: rgba(10, 20, 23, 0.82) !important; border-color: rgba(255, 255, 255, 0.09); backdrop-filter: blur(12px); box-shadow: none !important; }
+.dark .maplibregl-ctrl-group button + button { border-top-color: rgba(255, 255, 255, 0.09); }
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(0.9); }
+.dark .maplibregl-ctrl-attrib { background: rgba(5, 9, 11, 0.7) !important; color: theme('colors.ink.3'); }
+.dark .maplibregl-ctrl-attrib a { color: theme('colors.ink.2'); }
+.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
-input[type="range"] { accent-color: #347A61; height: 24px; cursor: pointer; }
+input[type="range"] { accent-color: rgb(var(--accent)); height: 24px; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
@@ -53,3 +162,5 @@ input[type="range"] { accent-color: #347A61; height: 24px; cursor: pointer; }
 .sim-label-layer { background: rgba(37,58,56,0.82); color: #fff; border: 0; margin-left: 84px; }
 .sim-label-layer span { color: rgba(255,255,255,0.75); display: inline; margin-left: 4px; }
 .sim-label-ghost { background: rgba(234,244,242,0.9); color: #174D3A; border-style: dashed; }
+/* Labels over the night sky (workspace Simulation page) */
+.sim-night .sim-label-ruler { color: theme('colors.ink.2'); }

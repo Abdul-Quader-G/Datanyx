@@ -1,6 +1,6 @@
 import { useStore } from './store'
 
-// Resident screens in English and Telugu (spec §10.2). Have a native speaker review the Telugu before the demo.
+// Resident screens in English and Telugu (spec §10.2). Have a native speaker review the Telugu before the presentation.
 const STRINGS = {
   daysLeft: { en: 'Days of water cover', te: 'మిగిలిన నీటి రోజులు' },
   daysLeftSub: { en: 'How long your stored water lasts at today’s use', te: 'ప్రస్తుత వాడకంతో నిల్వ నీరు ఎన్ని రోజులు సరిపోతుంది' },
@@ -24,6 +24,15 @@ const STRINGS = {
   flats: { en: 'Flats', te: 'ఫ్లాట్లు' },
   supply: { en: 'Municipal supply', te: 'మునిసిపల్ సరఫరా' },
   tank14: { en: 'Your tank over the next 14 days', te: 'రాబోయే 14 రోజుల్లో మీ ట్యాంక్' },
+  // Resident home sections (new; Telugu to be checked by a native speaker with the rest)
+  yourBorewells: { en: 'Your borewells', te: 'మీ బోర్‌వెల్‌లు' },
+  whatYouCanDo: { en: 'What you can do', te: 'మీరు ఏమి చేయవచ్చు' },
+  yourGroundwater: { en: 'Your groundwater', te: 'మీ భూగర్భ జలం' },
+  seeUnderground: { en: 'See it underground', te: 'భూగర్భంలో చూడండి' },
+  likely: { en: 'likely', te: 'అంచనా' },
+  empty: { en: 'Empty', te: 'ఖాళీ' },
+  logShort: { en: 'Log status', te: 'స్థితి నమోదు' },
+  daysOfWaterLeft: { en: 'days of water left', te: 'రోజుల నీరు మిగిలి ఉంది' },
 } as const
 
 export type StringKey = keyof typeof STRINGS

@@ -49,11 +49,11 @@ export const ALERTS: Alert[] = [
   { id: 'a1', level: 'Act', rule: 'Order tankers now', scope: 'Green Meadows · GM-014', title: 'Order a tanker by Thu 12 Mar', body: 'Tank likely empty in 4–6 days. Suggested: book 2 × 10 kL now; stagger borewell pumps 2 and 3.', confidence: 'Medium', opened_at: '2027-03-08T07:05:00+05:30', audience: ['rwa'] },
   { id: 'a2', level: 'Act', rule: 'Tank may run empty', scope: 'Green Meadows · GM-014', title: '41% chance the tank runs dry within 7 days', body: 'Borewells and municipal supply cover about 42 kL of the 59.5 kL used each day.', confidence: 'Medium', opened_at: '2027-03-08T07:05:00+05:30', audience: ['rwa'] },
   { id: 'a3', level: 'Warning', rule: 'Borewell failure risk', scope: 'Borewell 2 · GM-014', title: 'Borewell 2 may fail before the monsoon (62%)', body: 'Most likely in 21–74 days. Staggering pumps 2 and 3 adds a median 11 days.', confidence: 'Medium', opened_at: '2027-03-06T07:04:00+05:30', audience: ['rwa'] },
-  { id: 'a4', level: 'Warning', rule: 'Tanker capacity gap', scope: 'Serilingampally division', title: 'Bookings may exceed delivery capacity in the next 72 hours', body: `Forecast shortfall of about ${SLP.gap_72h} bookings over 3 days (probability ${SLP.p_gap}). Consider moving fleet from Banjara Hills and Secunderabad.`, opened_at: '2027-03-08T07:06:00+05:30', audience: ['board', 'tanker'] },
+  { id: 'a4', level: 'Warning', rule: 'Tanker capacity gap', scope: 'Serilingampally division', title: 'Bookings may exceed delivery capacity in the next 72 hours', body: `Forecast shortfall of about ${SLP.gap_72h} bookings over 3 days (probability ${SLP.p_gap}). Consider moving fleet from Banjara Hills and Secunderabad.`, opened_at: '2027-03-08T07:06:00+05:30', audience: ['board'] },
   { id: 'a5', level: 'Warning', rule: 'Rapid decline', scope: '6 hexes in Golconda–Tolichowki', title: 'Water table falling faster than 1 m a month', body: '30-day decline P50 1.4 m/month (P10 0.9). Check commercial extraction and filling points nearby.', confidence: 'Low', opened_at: '2027-03-07T07:05:00+05:30', audience: ['board'] },
-  { id: 'a6', level: 'Watch', rule: 'Tanker demand anomaly', scope: 'Kukatpally division', title: 'Bookings unusually high for 3 of the last 5 days', body: 'Robust z-score above 2. Often an early sign of borewells failing in the division.', opened_at: '2027-03-07T07:06:00+05:30', audience: ['board', 'tanker'] },
+  { id: 'a6', level: 'Watch', rule: 'Tanker demand anomaly', scope: 'Kukatpally division', title: 'Bookings unusually high for 3 of the last 5 days', body: 'Robust z-score above 2. Often an early sign of borewells failing in the division.', opened_at: '2027-03-07T07:06:00+05:30', audience: ['board'] },
   { id: 'a7', level: 'Watch', rule: 'New priority hotspot', scope: 'Kondapur hex', title: 'Kondapur hex entered the city top 10', body: 'Rank 6 (likely 3rd–11th), PRI 71. Flagged for tanker pre-positioning in April.', confidence: 'Medium', opened_at: '2027-03-08T07:07:00+05:30', audience: ['board'] },
-  { id: 'a8', level: 'System', rule: 'Data gap', scope: 'DWLR-JBH', title: 'Jubilee Hills recorder silent for 52 hours', body: 'Confidence in 9 nearby hexes dropped from High to Medium until data resumes.', opened_at: '2027-03-08T06:00:00+05:30', audience: ['admin'] },
+  { id: 'a8', level: 'System', rule: 'Data gap', scope: 'DWLR-JBH', title: 'Jubilee Hills recorder silent for 52 hours', body: 'Confidence in 9 nearby hexes dropped from High to Medium until data resumes.', opened_at: '2027-03-08T06:00:00+05:30', audience: ['board'] },
 ]
 
 export const DATA_AS_OF: Record<string, string> = {
@@ -79,20 +79,8 @@ export const SOURCES = [
   { name: '10-day rainfall forecast', source: 'Open-Meteo (ECMWF / GFS)', kind: 'Real' },
   { name: 'Elevation, land cover, population', source: 'Copernicus DEM, ESA WorldCover, WorldPop', kind: 'Real' },
   { name: 'Regional well panel', source: 'CGWB / India-WRIS (Kaggle copy for convenience)', kind: 'Real' },
-  { name: 'DWLR and sensor-kit levels in the pilot', source: 'Generated from the spec priors', kind: 'Synthetic' },
-  { name: 'Borewell registry (≈ 600 wells)', source: 'Generated from the spec priors', kind: 'Synthetic' },
-  { name: 'Communities and tank sizes', source: 'Generated; Green Meadows from spec §12', kind: 'Synthetic' },
-  { name: 'Tanker bookings by division', source: 'Generated, scaled to 6,000–7,000 a day (Oct 2026)', kind: 'Synthetic' },
-]
-
-export const JOBS = [
-  { job: 'ingest_rain', schedule: 'Daily 05:30', last: '05:31', status: 'ok' },
-  { job: 'ingest_forecast', schedule: 'Daily 05:45', last: '05:46', status: 'ok' },
-  { job: 'ingest_gw', schedule: 'Every 6 h', last: '06:02', status: 'warn', note: 'DWLR-JBH silent 52 h' },
-  { job: 'ingest_tanker', schedule: 'Daily 06:00', last: '06:01', status: 'ok' },
-  { job: 'twin_cycle', schedule: 'Daily 07:00', last: '07:01 (1 min 48 s)', status: 'ok' },
-  { job: 'failure_cwrs', schedule: 'After twin_cycle', last: '07:03', status: 'ok' },
-  { job: 'indices', schedule: 'After failure_cwrs', last: '07:04', status: 'ok' },
-  { job: 'alerts', schedule: 'Hourly', last: '07:05', status: 'ok' },
-  { job: 'scenario_library', schedule: 'Daily 02:00', last: '02:14', status: 'ok' },
+  { name: 'DWLR and sensor-kit levels in the pilot', source: 'Generated from the spec priors', kind: 'Simulated' },
+  { name: 'Borewell registry (≈ 600 wells)', source: 'Generated from the spec priors', kind: 'Simulated' },
+  { name: 'Communities and tank sizes', source: 'Generated; Green Meadows from spec §12', kind: 'Simulated' },
+  { name: 'Tanker bookings by division', source: 'Generated, scaled to 6,000–7,000 a day (Oct 2026)', kind: 'Simulated' },
 ]

@@ -19,8 +19,6 @@ interface Store {
   addIntervention: (title: string, status: Intervention['status']) => void
   tankersBooked: boolean
   setTankersBooked: (b: boolean) => void
-  collapsed: boolean
-  setCollapsed: (b: boolean) => void
   area: Area
   setArea: (a: Area) => void
   seenAlerts: boolean
@@ -30,6 +28,8 @@ interface Store {
 export type Area = 'city' | 'pilot'
 
 const Ctx = createContext<Store | null>(null)
+
+const VALID_ROLES: Role[] = ['rwa', 'board', 'research']
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -46,8 +46,12 @@ function save(key: string, v: unknown) {
 const win = (w: Borewell) => (w.win_p10 == null ? 'beyond 6 months' : `${w.win_p10}–${w.win_p90 ?? '182+'} days`)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [role, setRoleState] = useState<Role | null>(() => load<Role | null>('ngdt.role', null))
-  const [lang, setLangState] = useState<Lang>(() => load<Lang>('ngdt.lang', 'en'))
+  const [role, setRoleState] = useState<Role | null>(() => {
+    // A role saved by an older build (e.g. a workspace that no longer exists) falls back to signed out.
+    const r = load<string | null>('jalrakshak.role', null)
+    return r && (VALID_ROLES as string[]).includes(r) ? (r as Role) : null
+  })
+  const [lang, setLangState] = useState<Lang>(() => load<Lang>('jalrakshak.lang', 'en'))
   const [wells, setWells] = useState<Borewell[]>(BOREWELLS)
   const [reports, setReports] = useState<Report[]>([
     { id: 'r0', well: 'BW3', status: 'ok', at: '2027-03-07T19:40:00+05:30' },
@@ -55,15 +59,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   ])
   const [interventions, setInterventions] = useState<Intervention[]>([])
   const [tankersBooked, setTankersBooked] = useState(false)
-  const [collapsed, setCollapsedState] = useState<boolean>(() => load<boolean>('ngdt.collapsed', false))
   const [area, setArea] = useState<Area>('city')
   const [seenAlerts, setSeenAlerts] = useState(false)
 
   const value = useMemo<Store>(() => ({
     role,
-    setRole: (r) => { setRoleState(r); save('ngdt.role', r) },
+    setRole: (r) => { setRoleState(r); save('jalrakshak.role', r) },
     lang,
-    setLang: (l) => { setLangState(l); save('ngdt.lang', l) },
+    setLang: (l) => { setLangState(l); save('jalrakshak.lang', l) },
     wells,
     reports,
     addReport: (wellId, status) => {
@@ -99,13 +102,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           : [{ id: Math.random().toString(36).slice(2), title, status, at: new Date().toISOString() }, ...xs]),
     tankersBooked,
     setTankersBooked,
-    collapsed,
-    setCollapsed: (b) => { setCollapsedState(b); save('ngdt.collapsed', b) },
     area,
     setArea,
     seenAlerts,
     setSeenAlerts,
-  }), [role, lang, wells, reports, interventions, tankersBooked, collapsed, area, seenAlerts])
+  }), [role, lang, wells, reports, interventions, tankersBooked, area, seenAlerts])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

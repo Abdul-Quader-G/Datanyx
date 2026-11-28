@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import HexMap from '../../components/HexMap'
 import HexPanel from '../../components/HexPanel'
-import { Button, Card, ConfidenceBadge, Explain, Fresh, Kpi, LevelBadge, PageHeader, Segmented, SectionTitle, td, th } from '../../components/ui'
+import { Button, Card, ConfidenceBadge, Explain, Kpi, LevelBadge, Segmented, SectionTitle, td, th } from '../../components/ui'
 import { CELLS, DEMO_RUN_ID, DIVISIONS, GM_HEX } from '../../data/city'
 import { DIVISION_FORECASTS } from '../../data/operations'
 import type { Cell } from '../../data/types'
@@ -40,12 +40,13 @@ function exportCsv(rows: Cell[], custom: boolean) {
   rows.forEach((c) => out.push([c.rank_p50, c.rank_p10, c.rank_p90, c.h3, c.locality, c.division, c.pri, c.ci_band, c.pop, c.dtw_p50, c.decline_p50, `"${recommendedAction(c)}"`, custom ? 'custom' : 'v1-default', DEMO_RUN_ID].join(',')))
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' }))
-  a.download = 'ngdt-priority-list-2027-03-08.csv'
+  a.download = 'JalRakShak-priority-list-2027-03-08.csv'
   a.click()
   URL.revokeObjectURL(a.href)
 }
 
-export default function BoardPriorities() {
+/** Full priority tooling (weights, KPIs, map, ranked table, gaps, alerts), shown inside Command → Details. */
+export default function PriorityDetails() {
   const { area } = useStore()
   const [weights, setWeights] = useState(DEFAULT_W)
   const [showW, setShowW] = useState(false)
@@ -64,22 +65,18 @@ export default function BoardPriorities() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Water Board · Action Priorities"
-        title="Where do we act first this week?"
-        meta={<><Fresh iso={DEMO_RUN_ID} label="Model run" /><span className="text-[13px] text-muted">Weights {custom ? 'custom (not saved)' : 'v1 · default'}</span></>}
-        actions={<>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">About 900 hexes ranked by the Action Priority Index. Rank ranges come from 100 model runs; treat heavily overlapping ranges as tied. <span className="hud ml-1">Weights {custom ? 'custom (not saved)' : 'v1 · default'}</span></p>
+        <div className="flex flex-wrap gap-2">
           <Button icon={SlidersHorizontal} variant={showW ? 'subtle' : 'secondary'} onClick={() => setShowW(!showW)}>Priority weights</Button>
-          <Button icon={Download} variant="primary" onClick={() => exportCsv(rows, custom)}>Export CSV</Button>
-        </>}
-      >
-        About 900 hexes ranked by the Action Priority Index. Rank ranges come from 100 model runs. Treat hexes with heavily overlapping ranges as tied.
-      </PageHeader>
+          <Button icon={Download} onClick={() => exportCsv(rows, custom)}>Export CSV</Button>
+        </div>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={AlertTriangle} tone="alert" label="Hexes with PRI 70+" value={CELLS.filter((c) => c.pri >= 70).length} context="Highest-priority neighbourhoods this week" />
         <Kpi icon={Waves} label="Borewell failure clusters" value={CELLS.filter((c) => c.components.H >= 0.6).length} context="Hexes where hazard (failure probability) is 0.6 or more" />
-        <Kpi icon={Users} label="People in top 20 hexes" value={ranked.slice(0, 20).reduce((s, c) => s + c.pop, 0)} context="Estimated population (synthetic demo data)" />
+        <Kpi icon={Users} label="People in top 20 hexes" value={ranked.slice(0, 20).reduce((s, c) => s + c.pop, 0)} context="Estimated population (simulated data)" />
         <Kpi icon={Gauge} label="Divisions short of tankers" value={`${gaps.length} of ${DIVISION_FORECASTS.length}`} context="Forecast 72-hour delivery gap" />
       </div>
 
@@ -126,7 +123,7 @@ export default function BoardPriorities() {
                   <td className={clsx(td, 'pl-6')}><span className="num text-md font-semibold">#{c.rank_p50}</span><span className="num block text-[13px] text-muted">{c.rank_p10}–{c.rank_p90}</span></td>
                   <td className={td}><span className="font-medium">{c.locality}</span>{c.h3 === GM_HEX && <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-forest">GM-014</span>}<span className="block text-[13px] text-muted">{c.division}</span></td>
                   <td className={td}>
-                    <div className="flex items-center gap-3"><span className="num w-7 text-md font-semibold">{c.pri}</span><span className="h-2 w-24 rounded-full bg-line"><span className="block h-2 rounded-full bg-[#D88B5A]" style={{ width: `${c.pri}%` }} /></span></div>
+                    <div className="flex items-center gap-3"><span className="num w-7 text-md font-semibold">{c.pri}</span><span className="h-2 w-24 rounded-full bg-line"><span className="block h-2 rounded-full bg-pri" style={{ width: `${c.pri}%` }} /></span></div>
                   </td>
                   <td className={td}><ConfidenceBadge band={c.ci_band} short /></td>
                   <td className={td}><span className="num">{c.pop.toLocaleString('en-IN')}</span> people<span className="block text-[13px] text-muted">falling {c.decline_p50} m/mo</span></td>
@@ -140,7 +137,7 @@ export default function BoardPriorities() {
       </Card>
 
       <div className="mt-10 grid gap-5 lg:grid-cols-2">
-        <Card title="Tanker capacity gaps" subtitle="Forecast shortfall over the next 72 hours" action={<Link to="/board/tankers" className="inline-flex items-center gap-1 text-sm font-semibold text-emerald hover:underline">Tanker Intelligence <ArrowRight size={15} /></Link>}>
+        <Card title="Tanker capacity gaps" subtitle="Forecast shortfall over the next 72 hours">
           <ul className="space-y-3">
             {gaps.map((d) => (
               <li key={d.division} className="flex items-center justify-between gap-3">

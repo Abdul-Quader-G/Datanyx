@@ -1,6 +1,6 @@
-// Shapes mirror the contract files in runs/latest/ (see NGDT_Team_Split.docx).
+// Shapes mirror the contract files in runs/latest/ (see the team split document).
 export type CiBand = 'High' | 'Medium' | 'Low'
-export type Role = 'rwa' | 'board' | 'tanker' | 'research' | 'admin'
+export type Role = 'rwa' | 'board' | 'research'
 
 export interface RunMeta {
   run_id: string

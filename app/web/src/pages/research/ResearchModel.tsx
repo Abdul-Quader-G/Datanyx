@@ -1,9 +1,10 @@
 import clsx from 'clsx'
 import { CheckCircle2, CircleDashed } from 'lucide-react'
 import { FanChart } from '../../components/charts'
-import { Card, DataKind, Details, Explain, Fresh, PageHeader, SectionTitle } from '../../components/ui'
+import { Card, Details, Explain, PageHeader, SectionTitle } from '../../components/ui'
 import { DEMO_RUN_ID } from '../../data/city'
 import { BACKTEST } from '../../data/operations'
+import ModelDataSwitch from './ModelDataSwitch'
 
 const CARD: [string, string][] = [
   ['Model', 'Daily water balance on about 900 H3 hexes (resolution 8), run as a 100-member ensemble and corrected each morning with an Ensemble Kalman filter (3 km localisation).'],
@@ -31,8 +32,8 @@ const LIMITS = [
 export default function ResearchModel() {
   return (
     <div>
-      <PageHeader eyebrow="Model & Backtest" title="How good is the forecast?" meta={<><Fresh iso={DEMO_RUN_ID} label="Scores from run" /><DataKind kind="Synthetic" /></>}>
-        Each target names the baseline it must beat. Scores here come from a backtest on held-out wells in the demo dataset, so treat them as illustrative.
+      <PageHeader title="How good is the forecast?" actions={<ModelDataSwitch />} fresh={{ iso: DEMO_RUN_ID, label: 'Scores from run', kind: 'Simulated' }}>
+        Each target names the baseline it must beat. Scores here come from a backtest on held-out wells in the simulated dataset, so treat them as illustrative.
       </PageHeader>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

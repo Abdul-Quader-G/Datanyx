@@ -1,30 +1,26 @@
 import clsx from 'clsx'
-import { Bell, ChevronDown, ChevronRight, LogOut, MapPin, PanelLeftClose, PanelLeftOpen, Search, Settings } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { CELLS, DEMO_RUN_ID } from '../data/city'
-import { alertsFor } from '../lib/alerts'
-import { clockTime, timeAgo } from '../lib/format'
-import { FOOTER_NAV, PAGE_TITLES, ROLE_BY_ID, ROLES } from '../lib/roles'
-import { useStore, type Area } from '../lib/store'
+import { Bell, ChevronRight, LogOut, Menu, Repeat, Settings, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { Role } from '../data/types'
+import { alertsFor } from '../lib/alerts'
+import { BRAND_NAME } from '../lib/brand'
+import { timeAgo } from '../lib/format'
+import { PAGE_TITLES, ROLE_BY_ID, type NavItem } from '../lib/roles'
+import { useStore } from '../lib/store'
+import { DarkContext } from '../lib/theme'
+import AskAssistant from './AskAssistant'
+import { Logo } from './BrandMark'
 import { LevelBadge } from './ui'
 
-export function Logo({ compact = false, invert = false }: { compact?: boolean; invert?: boolean }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-[10px]', invert ? 'bg-white text-forest' : 'bg-forest text-white')}>
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path d="M12 2.5S5.5 10 5.5 14.2a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z" fill="currentColor" /><path d="M8.6 15.4c.6 1.6 2 2.6 3.6 2.7" stroke={invert ? '#fff' : '#174D3A'} strokeWidth="1.6" fill="none" strokeLinecap="round" /></svg>
-      </span>
-      {!compact && (
-        <span className="min-w-0 leading-tight">
-          <span className={clsx('block text-[17px] font-bold tracking-tight', invert ? 'text-white' : 'text-slate')}>NGDT</span>
-          <span className={clsx('block truncate text-xs', invert ? 'text-white/70' : 'text-muted')}>Groundwater Digital Twin</span>
-        </span>
-      )}
-    </div>
-  )
-}
+/*
+ * Workspace shell (DESIGN.md §10): every workspace is dark, with a floating glass top nav like the landing page.
+ * The root carries `.dark` (tokens resolve to the Story palette) and `ws-<role>`, which sets the role's hue:
+ * ambient glows and the accent tint only. Meaning colours (amber = dry/risk, aqua = water) never change.
+ */
+
+const ICON_BTN = 'relative grid h-10 w-10 place-items-center rounded-full text-ink-2 transition-[transform,color,background-color] duration-150 ease-out-strong hover:bg-white/[0.06] hover:text-ink active:scale-[0.97]'
+const PANEL = 'absolute right-0 top-[52px] z-50 origin-top-right animate-scaleIn overflow-hidden rounded-[20px] border border-line bg-night-2/95 backdrop-blur-[12px]'
 
 function useOutside<T extends HTMLElement>(open: boolean, close: () => void) {
   const ref = useRef<T>(null)
@@ -39,244 +35,228 @@ function useOutside<T extends HTMLElement>(open: boolean, close: () => void) {
   return ref
 }
 
-/* ---------- Search: localities and pages ---------- */
-function GlobalSearch({ role }: { role: Role }) {
-  const nav = useNavigate()
-  const [q, setQ] = useState('')
-  const [open, setOpen] = useState(false)
-  const [i, setI] = useState(0)
-  const ref = useOutside<HTMLDivElement>(open, () => setOpen(false))
-  const localities = useMemo(() => {
-    const best = new Map<string, (typeof CELLS)[number]>()
-    CELLS.forEach((c) => { const b = best.get(c.locality); if (!b || c.pri > b.pri) best.set(c.locality, c) })
-    return [...best.values()]
-  }, [])
-  const pages = ROLE_BY_ID[role].nav
-  const term = q.trim().toLowerCase()
-  const results = term
-    ? [
-        ...localities.filter((c) => c.locality.toLowerCase().includes(term)).slice(0, 6).map((c) => ({ key: c.h3, label: c.locality, sub: `Neighbourhood · priority ${c.pri}`, go: () => nav(`/map?h3=${c.h3}`) })),
-        ...pages.filter((p) => p.label.toLowerCase().includes(term)).map((p) => ({ key: p.to, label: p.label, sub: 'Page', go: () => nav(p.to) })),
-      ]
-    : []
-  const pick = (k: number) => { results[k]?.go(); setQ(''); setOpen(false) }
+const isActive = (t: NavItem, path: string) => (t.match ?? [t.to]).includes(path)
+
+/* ---------- Tabs with a sliding accent underline ---------- */
+function Tabs({ tabs }: { tabs: NavItem[] }) {
+  const { pathname } = useLocation()
+  const refs = useRef<(HTMLAnchorElement | null)[]>([])
+  const active = tabs.findIndex((t) => isActive(t, pathname))
+  // Underline: fixed 100px bar moved with translateX/scaleX only. It slides between tabs, but appears in place
+  // (no slide) the first time and after visiting a page that has no tab.
+  const [bar, setBar] = useState({ x: 0, w: 0, show: false, slide: false })
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = refs.current[active]
+      setBar((b) => (el ? { x: el.offsetLeft, w: el.offsetWidth, show: true, slide: b.show } : { ...b, show: false, slide: false }))
+    }
+    measure()
+    document.fonts?.ready.then(measure).catch(() => {})
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [active])
   return (
-    <div ref={ref} className="relative w-full min-w-[240px] max-w-[360px]">
-      <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-      <input
-        id="global-search"
-        value={q}
-        onChange={(e) => { setQ(e.target.value); setOpen(true); setI(0) }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(x + 1, results.length - 1)) }
-          if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(x - 1, 0)) }
-          if (e.key === 'Enter') pick(i)
-        }}
-        placeholder="Search neighbourhoods or pages"
-        aria-label="Search neighbourhoods or pages"
-        role="combobox"
-        aria-expanded={open && results.length > 0}
-        className="h-10 w-full rounded-ctl border border-line bg-canvas pl-10 pr-3 text-sm text-slate placeholder:text-muted focus:border-emerald/50 focus:bg-surface focus:outline-none"
+    <div className="relative flex items-center gap-1">
+      {tabs.map((t, i) => (
+        <Link
+          key={t.to}
+          ref={(el) => { refs.current[i] = el }}
+          to={t.to}
+          aria-current={i === active ? 'page' : undefined}
+          className={clsx('whitespace-nowrap rounded-full px-4 py-2.5 text-[15px] font-medium transition-colors duration-150', i === active ? 'text-ink' : 'text-ink-2 hover:text-ink')}
+        >
+          {t.label}
+        </Link>
+      ))}
+      <span
+        aria-hidden
+        className={clsx('pointer-events-none absolute -bottom-0.5 left-0 h-[2px] w-[100px] origin-left rounded-full bg-accent', bar.slide && 'transition-transform duration-200 ease-out-strong', bar.show ? 'opacity-100' : 'opacity-0')}
+        style={{ transform: `translateX(${bar.x + 14}px) scaleX(${Math.max(0, bar.w - 28) / 100})` }}
       />
-      {open && term && (
-        <div className="absolute left-0 right-0 top-12 z-40 animate-scaleIn overflow-hidden rounded-card border border-line bg-surface shadow-pop" role="listbox">
-          {results.length === 0 ? <p className="px-4 py-3 text-sm text-muted">No neighbourhood or page matches "{q}".</p> : results.map((r, k) => (
-            <button key={r.key} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => pick(k)} className={clsx('flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left', k === i && 'bg-canvas')}>
-              <span className="text-sm font-medium text-slate">{r.label}</span>
-              <span className="text-xs text-muted">{r.sub}</span>
-            </button>
-          ))}
-        </div>
-      )}
+    </div>
+  )
+}
+
+/* ---------- Right-hand controls ---------- */
+function LangToggle({ className }: { className?: string }) {
+  const { lang, setLang } = useStore()
+  return (
+    <div role="radiogroup" aria-label="Language" className={clsx('inline-flex rounded-full border border-line p-0.5 text-sm', className)}>
+      {(['en', 'te'] as const).map((l) => (
+        <button key={l} role="radio" aria-checked={lang === l} onClick={() => setLang(l)} className={clsx('rounded-full px-2.5 py-1 font-medium transition-colors duration-150', lang === l ? 'bg-white/10 text-ink' : 'text-ink-3 hover:text-ink', l === 'te' && 'te')}>
+          {l === 'en' ? 'EN' : 'తె'}
+        </button>
+      ))}
     </div>
   )
 }
 
 function Notifications({ role }: { role: Role }) {
   const [open, setOpen] = useState(false)
-  const { seenAlerts, setSeenAlerts } = useStore()
+  const { seenAlerts, setSeenAlerts, tankersBooked } = useStore()
   const ref = useOutside<HTMLDivElement>(open, () => setOpen(false))
-  const list = alertsFor(role)
-  const unread = seenAlerts ? 0 : list.length
+  const all = alertsFor(role).filter((a) => !(tankersBooked && a.rule === 'Order tankers now'))
+  const latest = [...all].sort((a, b) => b.opened_at.localeCompare(a.opened_at)).slice(0, 5)
+  const unread = !seenAlerts && all.length > 0
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => { setOpen(!open); setSeenAlerts(true) }} aria-label={`Notifications, ${unread} unread`} className="relative grid h-10 w-10 place-items-center rounded-ctl text-slate-2 hover:bg-soft">
-        <Bell size={19} />
-        {unread > 0 && <span className="num absolute right-1.5 top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-risk-high px-1 text-[11px] font-semibold text-white">{unread}</span>}
+      <button onClick={() => { setOpen(!open); setSeenAlerts(true) }} aria-expanded={open} aria-label={unread ? `Alerts, ${all.length} unread` : 'Alerts'} className={ICON_BTN}>
+        <Bell size={19} strokeWidth={1.75} />
+        {unread && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-risk-crit ring-2 ring-night" aria-hidden />}
       </button>
       {open && (
-        <div className="absolute right-0 top-12 z-40 w-[min(92vw,380px)] animate-scaleIn overflow-hidden rounded-card border border-line bg-surface shadow-pop">
+        <div className={clsx(PANEL, 'w-[min(92vw,380px)]')}>
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <p className="text-md font-semibold text-slate">Notifications</p>
-            <span className="text-xs text-muted">{list.length} open</span>
+            <p className="font-display text-md font-bold text-ink">Alerts</p>
+            <span className="hud text-ink-3">{all.length} open</span>
           </div>
           <ul className="max-h-[360px] divide-y divide-line overflow-y-auto">
-            {list.map((a) => (
+            {latest.map((a) => (
               <li key={a.id} className="px-4 py-3">
-                <div className="flex items-center gap-2"><LevelBadge level={a.level} /><span className="ml-auto text-xs text-muted">{timeAgo(a.opened_at)}</span></div>
-                <p className="mt-1.5 text-sm font-medium text-slate">{a.title}</p>
-                <p className="text-[13px] text-muted">{a.scope}</p>
+                <div className="flex items-center gap-2"><LevelBadge level={a.level} /><span className="ml-auto text-xs text-ink-3">{timeAgo(a.opened_at)}</span></div>
+                <p className="mt-1.5 text-sm font-medium text-ink">{a.title}</p>
+                <p className="text-[13px] text-ink-3">{a.scope}</p>
               </li>
             ))}
           </ul>
-          <Link to="/alerts" onClick={() => setOpen(false)} className="flex items-center justify-center gap-1 border-t border-line py-2.5 text-sm font-medium text-emerald hover:bg-canvas">View all alerts <ChevronRight size={15} /></Link>
+          <Link to="/alerts" onClick={() => setOpen(false)} className="flex items-center justify-center gap-1 border-t border-line py-3 text-sm font-medium text-accent transition-colors duration-150 hover:bg-white/[0.04]">
+            View all <ChevronRight size={15} />
+          </Link>
         </div>
       )}
     </div>
   )
+}
+
+function useSignOut() {
+  const { setRole } = useStore()
+  const nav = useNavigate()
+  return () => { setRole(null); nav('/') }
 }
 
 function ProfileMenu({ role }: { role: Role }) {
   const meta = ROLE_BY_ID[role]
   const [open, setOpen] = useState(false)
   const ref = useOutside<HTMLDivElement>(open, () => setOpen(false))
-  const { setRole } = useStore()
-  const nav = useNavigate()
+  const signOut = useSignOut()
   const initials = meta.person.split(' ').map((w) => w[0]).join('').slice(0, 2)
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-2.5 rounded-ctl py-1 pl-1 pr-2 hover:bg-soft">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-50 text-[13px] font-semibold text-forest">{initials}</span>
-        <span className="hidden whitespace-nowrap text-left leading-tight 2xl:block">
-          <span className="block text-sm font-medium text-slate">{meta.person}</span>
-          <span className="block text-xs text-muted">{meta.label}</span>
-        </span>
-        <ChevronDown size={15} className="hidden text-muted 2xl:block" />
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Account: ${meta.person}`} className="ml-1 grid h-10 w-10 place-items-center rounded-full bg-accent/15 text-[13px] font-semibold text-ink ring-2 ring-accent/60 transition-transform duration-150 ease-out-strong active:scale-[0.97]">
+        {initials}
       </button>
       {open && (
-        <div className="absolute right-0 top-12 z-40 w-72 animate-scaleIn overflow-hidden rounded-card border border-line bg-surface shadow-pop">
-          <div className="border-b border-line px-4 py-3">
-            <p className="text-md font-semibold text-slate">{meta.person}</p>
-            <p className="text-sm text-muted">{meta.account}</p>
+        <div className={clsx(PANEL, 'w-72')}>
+          <div className="border-b border-line px-4 py-3.5">
+            <p className="text-md font-semibold text-ink">{meta.person}</p>
+            {/* Role-colour dot: the workspace hue, next to the account name */}
+            <p className="mt-0.5 flex items-center gap-2 text-sm text-ink-2"><span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />{meta.account}</p>
+            <p className="hud mt-1.5 text-ink-3">{meta.label}</p>
           </div>
-          <p className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted">Switch demo role</p>
-          {ROLES.map((r) => (
-            <button key={r.id} onClick={() => { setRole(r.id); setOpen(false); nav(r.home) }} className={clsx('flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-canvas', r.id === role ? 'font-semibold text-forest' : 'text-slate-2')}>
-              <r.icon size={16} /> {r.label}
-            </button>
-          ))}
-          <div className="mt-1 border-t border-line">
-            <Link to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-2 hover:bg-canvas"><Settings size={16} /> Settings</Link>
-            <button onClick={() => { setRole(null); nav('/') }} className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-2 hover:bg-canvas"><LogOut size={16} /> Sign out</button>
-          </div>
+          <Link to="/login" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-white/[0.04] hover:text-ink"><Repeat size={16} strokeWidth={1.75} /> Switch role</Link>
+          <button onClick={signOut} className="flex w-full items-center gap-3 border-t border-line px-4 py-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-white/[0.04] hover:text-ink"><LogOut size={16} strokeWidth={1.75} /> Sign out</button>
         </div>
       )}
     </div>
   )
 }
 
-export default function AppShell({ role }: { role: Role }) {
+/* ---------- Mobile sheet (<1024px) ---------- */
+function MobileSheet({ role, onClose }: { role: Role; onClose: () => void }) {
   const meta = ROLE_BY_ID[role]
-  const { collapsed, setCollapsed, lang, setLang, area, setArea } = useStore()
-  const loc = useLocation()
-  const nav = useNavigate()
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const title = PAGE_TITLES[loc.pathname] ?? 'NGDT'
-
-  useEffect(() => { setMobileOpen(false); window.scrollTo({ top: 0 }) }, [loc.pathname])
-
-  const navLink = (to: string, label: string, Icon: typeof Bell) => (
-    <NavLink
-      key={to}
-      to={to}
-      end
-      title={collapsed ? label : undefined}
-      className={({ isActive }) => clsx(
-        'group relative flex items-center gap-3 rounded-ctl px-3 py-2.5 text-[15px] font-medium transition-colors duration-150',
-        isActive ? 'bg-emerald-50 text-forest' : 'text-slate-2 hover:bg-soft hover:text-slate',
-        collapsed && 'lg:justify-center lg:px-0',
-      )}
-    >
-      {({ isActive }) => (
-        <>
-          {isActive && <span className="absolute left-0 top-2 h-[calc(100%-16px)] w-[3px] rounded-r bg-forest" aria-hidden />}
-          <Icon size={19} className={clsx('shrink-0', isActive ? 'text-forest' : 'text-muted group-hover:text-slate-2')} />
-          <span className={clsx('truncate', collapsed && 'lg:hidden')}>{label}</span>
-        </>
-      )}
-    </NavLink>
+  const { pathname } = useLocation()
+  const signOut = useSignOut()
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  const row = 'flex items-center gap-3 rounded-[14px] px-4 py-3 text-[15px] font-medium transition-colors duration-150'
+  return (
+    <>
+      <div className="fixed inset-0 z-30 animate-fadeIn bg-night/60" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-label="Menu" className="absolute inset-x-3 top-[calc(100%+8px)] z-40 origin-top animate-scaleIn rounded-[20px] border border-line bg-night-2/95 p-2 backdrop-blur-[12px] sm:inset-x-6">
+        <nav aria-label="Workspace">
+          {meta.nav.map((t) => {
+            const on = isActive(t, pathname)
+            return (
+              <Link key={t.to} to={t.to} aria-current={on ? 'page' : undefined} className={clsx(row, on ? 'bg-white/[0.06] text-ink' : 'text-ink-2 hover:bg-white/[0.04] hover:text-ink')}>
+                <t.icon size={18} strokeWidth={1.75} className={on ? 'text-accent' : 'text-ink-3'} /> {t.label}
+                {on && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />}
+              </Link>
+            )
+          })}
+        </nav>
+        <div className="mt-2 space-y-1 border-t border-line pt-2">
+          {role === 'rwa' && <div className="flex items-center justify-between px-4 py-2"><span className="hud text-ink-3">Language</span><LangToggle /></div>}
+          <Link to="/settings" className={clsx(row, 'text-ink-2 hover:bg-white/[0.04] hover:text-ink')}><Settings size={18} strokeWidth={1.75} className="text-ink-3" /> Settings</Link>
+          <Link to="/login" className={clsx(row, 'text-ink-2 hover:bg-white/[0.04] hover:text-ink')}><Repeat size={18} strokeWidth={1.75} className="text-ink-3" /> Switch role</Link>
+          <button onClick={signOut} className={clsx(row, 'w-full text-ink-2 hover:bg-white/[0.04] hover:text-ink')}><LogOut size={18} strokeWidth={1.75} className="text-ink-3" /> Sign out</button>
+        </div>
+      </div>
+    </>
   )
+}
+
+/* ---------- Top nav ---------- */
+function TopNav({ role }: { role: Role }) {
+  const meta = ROLE_BY_ID[role]
+  const { pathname } = useLocation()
+  const [sheet, setSheet] = useState(false)
+  useEffect(() => { setSheet(false) }, [pathname])
+  return (
+    <header className="sticky top-3 z-40 px-3 sm:top-4 sm:px-6">
+      <div className="relative mx-auto max-w-7xl">
+        <nav aria-label="Main" className="grid h-20 grid-cols-[1fr_auto_1fr] items-center gap-4 rounded-full border border-line bg-night/55 px-5 backdrop-blur-[12px] sm:px-6">
+          <Link to={meta.home} aria-label={`${BRAND_NAME} home`} className="col-start-1 min-w-0 justify-self-start">
+            <span className="lg:hidden"><Logo size={36} tagline={false} /></span>
+            <span className="hidden lg:block xl:hidden"><Logo size={40} compact /></span>
+            <span className="hidden xl:block"><Logo size={40} /></span>
+          </Link>
+          <div className="col-start-2 hidden lg:block"><Tabs tabs={meta.nav} /></div>
+          <div className="col-start-3 flex items-center gap-1 justify-self-end">
+            {role === 'rwa' && <LangToggle className="mr-1 hidden lg:inline-flex" />}
+            <Notifications role={role} />
+            <Link to="/settings" aria-label="Settings" className={clsx(ICON_BTN, 'hidden lg:grid', pathname === '/settings' && 'text-ink')}><Settings size={19} strokeWidth={1.75} /></Link>
+            <span className="hidden lg:block"><ProfileMenu role={role} /></span>
+            <button onClick={() => setSheet(!sheet)} aria-expanded={sheet} aria-label={sheet ? 'Close menu' : 'Open menu'} className={clsx(ICON_BTN, 'lg:hidden')}>
+              {sheet ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
+        </nav>
+        {sheet && <MobileSheet role={role} onClose={() => setSheet(false)} />}
+      </div>
+    </header>
+  )
+}
+
+export default function AppShell({ role }: { role: Role }) {
+  const loc = useLocation()
+
+  // Night overscroll and selection, like the Story pages
+  useEffect(() => {
+    document.documentElement.classList.add('story')
+    return () => document.documentElement.classList.remove('story')
+  }, [])
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[loc.pathname] ?? BRAND_NAME} · ${BRAND_NAME}`
+    if (!loc.hash) window.scrollTo({ top: 0 })
+  }, [loc.pathname, loc.hash])
 
   return (
-    <div className="flex min-h-full">
-      {/* Sidebar */}
-      <aside className={clsx(
-        'fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-line bg-surface transition-[transform,width] duration-200 ease-calm lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
-        mobileOpen ? 'translate-x-0 shadow-pop' : '-translate-x-full',
-        collapsed ? 'lg:w-[76px]' : 'lg:w-[264px]',
-      )}>
-        <div className={clsx('flex h-[68px] items-center border-b border-line px-5', collapsed && 'lg:justify-center lg:px-0')}>
-          <Link to="/overview" aria-label="NGDT overview"><Logo compact={collapsed} /></Link>
-        </div>
-        <div className={clsx('px-4 pt-4', collapsed && 'lg:hidden')}>
-          <div className="rounded-ctl bg-canvas px-3.5 py-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate"><meta.icon size={16} className="text-emerald" />{meta.label}</div>
-            <p className="mt-0.5 truncate text-[13px] text-muted">{meta.account}</p>
-          </div>
-        </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main">
-          {meta.nav.map((n) => navLink(n.to, n.label, n.icon))}
-        </nav>
-        <div className="space-y-1 border-t border-line px-3 py-3">
-          {FOOTER_NAV.map((n) => navLink(n.to, n.label, n.icon))}
-          <button onClick={() => setCollapsed(!collapsed)} className={clsx('hidden w-full items-center gap-3 rounded-ctl px-3 py-2.5 text-[15px] font-medium text-muted hover:bg-soft hover:text-slate lg:flex', collapsed && 'lg:justify-center lg:px-0')} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-            {collapsed ? <PanelLeftOpen size={19} /> : <><PanelLeftClose size={19} /> Collapse</>}
-          </button>
-        </div>
-      </aside>
-      {mobileOpen && <div className="fixed inset-0 z-30 animate-fadeIn bg-slate/30 lg:hidden" onClick={() => setMobileOpen(false)} />}
-
-      <div className="min-w-0 flex-1">
-        {/* Top bar */}
-        <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
-          <div className="flex h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-            <button onClick={() => setMobileOpen(true)} className="grid h-10 w-10 place-items-center rounded-ctl text-slate-2 hover:bg-soft lg:hidden" aria-label="Open menu"><PanelLeftOpen size={20} /></button>
-            <div className="min-w-0 flex-1 lg:flex-none lg:basis-[220px]">
-              <p className="truncate text-[13px] text-muted">{meta.label} <span className="mx-1">/</span></p>
-              <p className="truncate text-md font-semibold leading-tight text-slate">{title}</p>
-            </div>
-            <div className="hidden flex-1 justify-center md:flex"><GlobalSearch role={role} /></div>
-            <div className="flex items-center gap-1 sm:gap-2">
-              <label className="relative hidden xl:block">
-                <span className="sr-only">Area</span>
-                <MapPin size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-emerald" />
-                <select
-                  id="area-select"
-                  value={area}
-                  onChange={(e) => { setArea(e.target.value as Area); if (loc.pathname !== '/map') nav('/map') }}
-                  className="h-10 appearance-none rounded-ctl border border-line bg-surface pl-9 pr-8 text-sm font-medium text-slate hover:border-emerald/40"
-                >
-                  <option value="city">Hyderabad · GHMC</option>
-                  <option value="pilot">Western pilot cluster</option>
-                </select>
-                <ChevronDown size={15} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
-              </label>
-              <span className="hidden items-center gap-2 whitespace-nowrap rounded-ctl bg-canvas px-3 py-2 text-[13px] text-slate-2 lg:flex" title="Daily model run, 8 March 2027. Each panel shows its own data age too.">
-                <span className="h-2 w-2 rounded-full bg-risk-low" aria-hidden />
-                <span className="hidden 2xl:inline">Model run</span> <span className="num font-semibold">{clockTime(DEMO_RUN_ID)} · 8 Mar</span>
-              </span>
-              {role === 'rwa' && (
-                <div role="radiogroup" aria-label="Language" className="inline-flex rounded-ctl bg-soft p-1 text-sm">
-                  {(['en', 'te'] as const).map((l) => (
-                    <button key={l} role="radio" aria-checked={lang === l} onClick={() => setLang(l)} className={clsx('rounded-lg px-2.5 py-1 font-medium transition-colors', lang === l ? 'bg-surface text-forest shadow-card' : 'text-muted hover:text-slate', l === 'te' && 'te')}>
-                      {l === 'en' ? 'EN' : 'తెలుగు'}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <Notifications role={role} />
-              <ProfileMenu role={role} />
-            </div>
-          </div>
-          <div className="border-t border-line bg-risk-medbg/60 px-4 py-1.5 text-center text-[13px] text-risk-med sm:px-6">
-            Demo scenario on 8 March 2027 · terrain, rainfall and population are real open data; wells, communities and tanker figures are synthetic
-          </div>
-        </header>
-        <main className="mx-auto w-full max-w-[1320px] animate-fadeUp px-4 py-8 sm:px-6 lg:px-8 lg:py-10" key={loc.pathname}>
+    <DarkContext.Provider value>
+      <div className={clsx('dark', `ws-${role}`, 'relative min-h-screen bg-night font-sans text-slate')}>
+        {/* Static ambient glows in the workspace hue (never animated) */}
+        <div aria-hidden className="glow-ws-a pointer-events-none fixed inset-0" />
+        <div aria-hidden className="glow-ws-b pointer-events-none fixed inset-0" />
+        <TopNav role={role} />
+        <main key={loc.pathname} className="relative mx-auto w-full max-w-7xl animate-fadeUp px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-10">
           <Outlet />
         </main>
+        {/* Ask JalRakShak: residents only */}
+        {role === 'rwa' && <AskAssistant />}
+        <div aria-hidden className="grain" />
       </div>
-    </div>
+    </DarkContext.Provider>
   )
 }

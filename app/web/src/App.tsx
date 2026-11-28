@@ -4,37 +4,39 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import AppShell from './components/AppShell'
 import { roleForPath } from './lib/roles'
 import { useStore } from './lib/store'
-import AdminHealth from './pages/admin/AdminHealth'
-import AdminUsers from './pages/admin/AdminUsers'
 import AlertsPage from './pages/AlertsPage'
-import BoardPriorities from './pages/board/BoardPriorities'
-import BoardTankers from './pages/board/BoardTankers'
+import BoardCommand from './pages/board/BoardCommand'
+import BoardProcurement from './pages/board/BoardProcurement'
 import HowItWorks from './pages/HowItWorks'
-import Login from './pages/Login'
+import Landing from './pages/Landing'
+import RolePicker from './pages/RolePicker'
 import MapPage from './pages/MapPage'
 import Overview from './pages/Overview'
 import ResearchData from './pages/research/ResearchData'
 import ResearchInsights from './pages/research/ResearchInsights'
 import ResearchModel from './pages/research/ResearchModel'
-import RwaBorewells from './pages/rwa/RwaBorewells'
 import RwaHome from './pages/rwa/RwaHome'
-import RwaWhatIf from './pages/rwa/RwaWhatIf'
 import SettingsPage from './pages/SettingsPage'
-import TankerDemand from './pages/tanker/TankerDemand'
 
 // Three.js is large, so the 3D page loads only when opened.
 const Simulation = lazy(() => import('./pages/Simulation'))
-const SimFallback = () => <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-[640px] w-full rounded-card" /></div>
+const SimFallback = () => <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-[640px] w-full rounded-[20px]" /></div>
 
-/** Signed-in layout. Role pages (/rwa, /board…) also sign in to that role, so demo deep links work. */
+/** Signed-in layout. Role pages (/rwa, /board…) also sign in to that role, so shared deep links work. */
 function Shell() {
   const loc = useLocation()
   const { role, setRole } = useStore()
   const urlRole = roleForPath(loc.pathname)
   useEffect(() => { if (urlRole && urlRole !== role) setRole(urlRole) }, [urlRole, role, setRole])
   const effective = urlRole ?? role
-  if (!effective) return <Navigate to="/" replace />
+  if (!effective) return <Navigate to="/login" replace />
   return <AppShell role={effective} />
+}
+
+/** The Water Board's home is Command; other roles keep the shared Overview. */
+function OverviewRoute() {
+  const { role } = useStore()
+  return role === 'board' ? <Navigate to="/board" replace /> : <Overview />
 }
 
 function HowRoute() {
@@ -46,29 +48,33 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Login />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<RolePicker />} />
+        {/* Removed workspaces: old links land on the home page. */}
+        <Route path="/tanker/*" element={<Navigate to="/" replace />} />
+        <Route path="/admin/*" element={<Navigate to="/" replace />} />
         <Route path="/how" element={<HowRoute />}>
           <Route index element={<HowItWorks />} />
         </Route>
         <Route element={<Shell />}>
-          <Route path="/overview" element={<Overview />} />
+          <Route path="/overview" element={<OverviewRoute />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/simulation" element={<Suspense fallback={<SimFallback />}><Simulation /></Suspense>} />
           <Route path="/alerts" element={<AlertsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/rwa" element={<RwaHome />} />
-          <Route path="/rwa/borewells" element={<RwaBorewells />} />
-          <Route path="/rwa/what-if" element={<RwaWhatIf />} />
-          <Route path="/rwa/log" element={<Navigate to="/rwa/borewells" replace />} />
-          <Route path="/board" element={<BoardPriorities />} />
-          <Route path="/board/tankers" element={<BoardTankers />} />
+          {/* The resident home is one page now; the old sub-pages land on their section. */}
+          <Route path="/rwa/borewells" element={<Navigate to="/rwa#borewells" replace />} />
+          <Route path="/rwa/what-if" element={<Navigate to="/rwa#actions" replace />} />
+          <Route path="/rwa/log" element={<Navigate to="/rwa#borewells" replace />} />
+          {/* Water Board: Command + Procurement. Tanker intelligence now lives inside Command's Details. */}
+          <Route path="/board" element={<BoardCommand />} />
+          <Route path="/board/procurement" element={<BoardProcurement />} />
+          <Route path="/board/tankers" element={<Navigate to="/board" replace />} />
           <Route path="/board/alerts" element={<Navigate to="/alerts" replace />} />
-          <Route path="/tanker" element={<TankerDemand />} />
           <Route path="/research" element={<ResearchInsights />} />
           <Route path="/research/model" element={<ResearchModel />} />
           <Route path="/research/data" element={<ResearchData />} />
-          <Route path="/admin" element={<AdminHealth />} />
-          <Route path="/admin/users" element={<AdminUsers />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

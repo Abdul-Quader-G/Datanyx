@@ -27,13 +27,13 @@ export default function LogStatus({ open, onClose, onSent }: { open: boolean; on
   const done1 = !!well
   const done2 = !!status
   return (
-    <Modal open={open} onClose={onClose} title="Log borewell status" sub="Three steps. Every report narrows your community's forecast." labelId="log-title">
+    <Modal variant="drawer" open={open} onClose={onClose} title="Log borewell status" sub="Three steps. Every report narrows your community's forecast." labelId="log-title">
       <ol className="space-y-6">
         <li>
           <p className={STEP}><span className={clsx(NUM, done1 ? 'bg-forest text-white' : 'bg-soft text-slate')}>{done1 ? <Check size={14} /> : 1}</span>Which borewell?</p>
           <div className="mt-3 grid grid-cols-3 gap-2">
             {wells.map((w) => (
-              <button key={w.id} onClick={() => setWell(w.id)} aria-pressed={well === w.id} className={clsx('rounded-ctl border px-3 py-3 text-md font-medium transition-colors', well === w.id ? 'border-forest bg-emerald-50 text-forest' : 'border-line hover:border-emerald/50')}>
+              <button key={w.id} onClick={() => setWell(w.id)} aria-pressed={well === w.id} className={clsx('rounded-ctl border px-3 py-3 text-md font-medium transition-[transform,color,background-color,border-color] duration-150 ease-out-strong active:scale-[0.97] dark:rounded-[14px]', well === w.id ? 'border-forest bg-emerald-50 text-forest' : 'border-line hover:border-emerald/50')}>
                 {w.name}
               </button>
             ))}
@@ -47,7 +47,7 @@ export default function LogStatus({ open, onClose, onSent }: { open: boolean; on
               ['low', 'Low yield', 'border-risk-med bg-risk-medbg text-risk-med'],
               ['dry', 'Dry', 'border-risk-high bg-risk-highbg text-risk-high'],
             ] as const).map(([v, label, on]) => (
-              <button key={v} disabled={!well} onClick={() => setStatus(v)} aria-pressed={status === v} className={clsx('rounded-ctl border px-3 py-3 text-md font-medium transition-colors disabled:cursor-not-allowed', status === v ? on : 'border-line hover:border-emerald/50')}>
+              <button key={v} disabled={!well} onClick={() => setStatus(v)} aria-pressed={status === v} className={clsx('rounded-ctl border px-3 py-3 text-md font-medium transition-[transform,color,background-color,border-color] duration-150 ease-out-strong active:scale-[0.97] disabled:cursor-not-allowed dark:rounded-[14px]', status === v ? on : 'border-line hover:border-emerald/50')}>
                 {label}
               </button>
             ))}

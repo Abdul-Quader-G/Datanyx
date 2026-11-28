@@ -5,16 +5,16 @@ import { ROLE_BY_ID } from '../lib/roles'
 import { useStore } from '../lib/store'
 
 export default function SettingsPage() {
-  const { role, lang, setLang, collapsed, setCollapsed } = useStore()
+  const { role, lang, setLang } = useStore()
   const meta = ROLE_BY_ID[role ?? 'board']
   const [ch, setCh] = useState({ push: true, whatsapp: true, sms: false, email: true, quiet: true })
   const [toast, setToast] = useState<string | null>(null)
   const clear = useCallback(() => setToast(null), [])
-  const set = (k: keyof typeof ch) => (v: boolean) => { setCh({ ...ch, [k]: v }); setToast('Preference saved for this demo session.') }
+  const set = (k: keyof typeof ch) => (v: boolean) => { setCh({ ...ch, [k]: v }); setToast('Preference saved for this session.') }
 
   return (
     <div className="max-w-4xl">
-      <PageHeader eyebrow="Settings" title="Preferences">Language, notifications and display. Changes here apply to this browser only in the demo.</PageHeader>
+      <PageHeader title="Settings">Language and notifications. Changes here apply to this browser only.</PageHeader>
       <div className="space-y-5">
         <Card title="Profile">
           <dl className="grid gap-5 sm:grid-cols-3">
@@ -35,7 +35,7 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <Card title="Notifications" subtitle="Act and Warning alerts can reach you outside the app. Delivery channels are simulated in this demo.">
+        <Card title="Notifications" subtitle="Act and Warning alerts can reach you outside the app. Delivery channels are simulated for now.">
           <div className="grid gap-3 md:grid-cols-2">
             <Switch id="ch-push" on={ch.push} onChange={set('push')} label="In-app notifications" sub="Every alert level" />
             <Switch id="ch-wa" on={ch.whatsapp} onChange={set('whatsapp')} label="WhatsApp" sub="Act and Warning alerts" />
@@ -45,9 +45,6 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <Card title="Display">
-          <Switch id="collapse" on={collapsed} onChange={setCollapsed} label="Compact sidebar" sub="Show icons only, to give maps and tables more room" />
-        </Card>
       </div>
       <Toast msg={toast} onDone={clear} />
     </div>
