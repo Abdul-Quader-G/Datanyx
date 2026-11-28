@@ -1,0 +1,11 @@
+manual_station,dwlr_station,distance_m,manual_last_date,manual_depth_m,dwlr_first_month,dwlr_depth_m,difference_m
+Saroornagar-pz_1,Saroornagar_1,111,2023-01-20,10.02,2024-03,31.98,21.96
+Koti_2,Darul Shifa,372,2023-01-20,5.99,2024-10,4.06,-1.93
+Bagh Lingampally-PZ_1,Indira Park,428,2023-01-20,5.28,2024-07,2.27,-3.01
+Rajendranagar_1,Rajendranagar_2,370,2023-01-20,1.5,2025-03,9.0,7.5
+Uppal_1,Uppal Ghmc,86,2023-05-20,11.97,2022-10,2.44,-9.53
+West Maredpally-PZ,Maredpally(S),241,2023-08-20,4.69,2024-07,18.75,14.06
+Karmanghat-DW13,Kharmanghat,454,2023-08-20,2.93,2025-03,15.48,12.55
+NacharamDW2015,Nacharam_2,244,2023-08-20,9.34,2024-03,2.36,-6.98
+Saroornagar-PZ,Saroornagar_1,89,2023-08-20,9.22,2024-03,31.98,22.76
+Bagh Lingampally-PZ,Indira Park,407,2023-08-20,4.44,2024-07,2.27,-2.17

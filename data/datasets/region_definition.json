@@ -1,0 +1,39 @@
+{
+  "analysis_box": {
+    "lat": [
+      17.2,
+      17.65
+    ],
+    "lon": [
+      78.2,
+      78.7
+    ]
+  },
+  "core_grid_footprint": {
+    "lat": [
+      17.29,
+      17.56
+    ],
+    "lon": [
+      78.3,
+      78.58
+    ]
+  },
+  "imd_districts": [
+    "HYDERABAD",
+    "M. MALKAJGIRI",
+    "RANGAREDDY",
+    "SANGAREDDY",
+    "MEDAK"
+  ],
+  "thresholds": {
+    "dwlr_max_depth_m": 120.0,
+    "hampel_window": 9,
+    "hampel_k": 5.0,
+    "hampel_floor_m": 1.0,
+    "rate_of_change_m_per_step": 10.0,
+    "flatline_min_run": 28,
+    "month_min_days": 10,
+    "manual_outlier_floor_m": 15.0
+  }
+}
