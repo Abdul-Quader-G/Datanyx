@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { @apply bg-paper text-ink font-sans antialiased; font-size: 14px; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid #0f7480; outline-offset: 2px; border-radius: 6px; }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+}
+
+@layer utilities {
+  /* Medium confidence is shown hatched, on maps and in badges (§8.1) */
+  .hatch {
+    background-image: repeating-linear-gradient(135deg, rgba(16, 35, 43, 0.09) 0 2px, transparent 2px 6px);
+  }
+  .te { font-family: "Noto Sans Telugu", "IBM Plex Sans", sans-serif; }
+}
+
+.maplibregl-ctrl-attrib { font-size: 10px; }
+.maplibregl-canvas:focus-visible { outline: 2px solid #0f7480; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

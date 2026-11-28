@@ -24,3 +24,12 @@
 pip install -r requirements.txt
 streamlit run app/app.py
 ```
+
+## Run the website (NGDT front end)
+The presentation website lives in `app/web/` (React + TypeScript + Vite). It runs on mock data shaped like the pipeline's output files.
+```
+cd app/web
+npm install
+npm run dev     # http://localhost:5173
+```
+Team work split: `pitch/NGDT_Team_Split.docx`. Details: `app/web/README.md`.
