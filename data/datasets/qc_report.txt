@@ -1,0 +1,28 @@
+Region box (analysis): lat (17.2, 17.65), lon (78.2, 78.7); core grid footprint: lat (17.29, 17.56), lon (78.3, 78.58)
+
+[manual] gwl_manual_quarterly_cgwb_ts_2021_2025.csv: 8,126 rows
+[manual] gwl_manual_quarterly_cgwb_ts_2026_2030.csv: 0 rows  (EMPTY: header only)
+[manual] inside region box: 533 of 8,126 rows, 100 station sites
+[manual] duplicate readings dropped: 0
+[manual] QC flags: {"missing_value": 3, "station_outlier": 2, "above_ground": 1}
+         outlier kept out: Begumpet-PZ (Balkampet) 2022-05-20 40.84 m (station median 7.9 m)
+         outlier kept out: Laxmapur-Ew 2023-05-20 46.86 m (station median 7.8 m)
+
+[dwlr] gwl_tel_6_hourly_telangana_gw_ts_2021_2025.csv: 2,988,506 rows read; inside region box: 254,689
+[dwlr] unparseable timestamps dropped: 0; duplicate readings dropped: 1149
+[dwlr] stations in region: 129
+[dwlr] QC removals (applied in this order): {"missing": 0, "sentinel_1.0": 6548, "non_negative": 6417, "range_gt_120m": 0, "hampel_spike": 684, "rate_of_change": 138, "flatline": 0}
+[dwlr] valid readings: 239,753 of 253,540 (94.6%)
+[dwlr] valid depth (m bgl): min 0.00, median 8.07, p95 29.59, max 97.41
+[dwlr] daily rows: 63,306; station-months: 2,656 -> 2,390 after requiring >= 10 valid days
+
+[stations] manual 100, DWLR 129; with no valid data: 0 ()
+[unified] station-month rows: 2,917 (manual 527, DWLR 2390)
+[cross-check] 10 manual/DWLR site pairs within 500 m; median |difference| 8.5 m
+
+[rain] IMD rows for ['HYDERABAD', 'M. MALKAJGIRI', 'RANGAREDDY', 'SANGAREDDY', 'MEDAK']: 500; dates 2026-08-19 to 2026-11-27
+[rain] missing calendar days in file: ['2026-10-31']
+[rain] IMD cumulative column decreases on 17 of 100 days for Hyderabad (it is not reliably monotone, treat as indicative only)
+
+[yearbook] Table 3.1 rainfall rows for region districts: 78
+[yearbook] Annexures V-VIII depth-to-water rows for region districts: 24
