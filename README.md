@@ -1,5 +1,7 @@
 # DATANYX'26 — Team Repo
 
+> **Before building or changing UI, read [DESIGN.md](DESIGN.md).** Tell your AI agent (Claude Code, Antigravity, Codex) to read it too.
+
 ## Folders
 - `data/raw/` — the dataset the organizers give you (don't edit it, and big files stay out of git; see .gitignore)
 - `data/processed/` — cleaned data
