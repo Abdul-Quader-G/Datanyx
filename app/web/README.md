@@ -14,7 +14,7 @@ npm run dev      # http://localhost:5173
 
 ## Pages
 
-Shared by every role: **Overview** (`/overview`), **Groundwater Intelligence** map (`/map`, `?h3=<cell>` opens a hex), **Alerts & Notifications** (`/alerts`), **Settings** (`/settings`), **How it works** (`/how`).
+Shared by every role: **Overview** (`/overview`), **3D Aquifer Simulation** (`/simulation`, Three.js; residents, board and researchers), **Groundwater Intelligence** map (`/map`, `?h3=<cell>` opens a hex), **Alerts & Notifications** (`/alerts`), **Settings** (`/settings`), **How it works** (`/how`).
 
 | Role | Path | What it shows |
 |---|---|---|
@@ -48,4 +48,4 @@ To connect the real pipeline, replace these with `fetch('/api/v1/...')` calls th
 
 ## Stack
 
-React 18 + TypeScript (Vite), Tailwind CSS, MapLibre GL (OpenFreeMap tiles, plain background if offline), h3-js, ECharts, lucide icons, Inter.
+React 18 + TypeScript (Vite), Tailwind CSS, Three.js (3D simulation), MapLibre GL (OpenFreeMap tiles, plain background if offline), h3-js, ECharts, lucide icons, Inter.

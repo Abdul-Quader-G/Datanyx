@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
+import { Skeleton } from './components/ui'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import { roleForPath } from './lib/roles'
@@ -20,6 +21,10 @@ import RwaHome from './pages/rwa/RwaHome'
 import RwaWhatIf from './pages/rwa/RwaWhatIf'
 import SettingsPage from './pages/SettingsPage'
 import TankerDemand from './pages/tanker/TankerDemand'
+
+// Three.js is large, so the 3D page loads only when opened.
+const Simulation = lazy(() => import('./pages/Simulation'))
+const SimFallback = () => <div className="space-y-4"><Skeleton className="h-10 w-80" /><Skeleton className="h-[640px] w-full rounded-card" /></div>
 
 /** Signed-in layout. Role pages (/rwa, /board…) also sign in to that role, so demo deep links work. */
 function Shell() {
@@ -48,6 +53,7 @@ export default function App() {
         <Route element={<Shell />}>
           <Route path="/overview" element={<Overview />} />
           <Route path="/map" element={<MapPage />} />
+          <Route path="/simulation" element={<Suspense fallback={<SimFallback />}><Simulation /></Suspense>} />
           <Route path="/alerts" element={<AlertsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/rwa" element={<RwaHome />} />

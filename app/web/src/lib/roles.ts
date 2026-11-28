@@ -1,5 +1,5 @@
 import {
-  Activity, Bell, BookOpen, Building2, Database, Droplets, FlaskConical, Gauge, Home, LayoutDashboard, ListOrdered, Map, Settings,
+  Activity, Bell, BookOpen, Box, Building2, Database, Droplets, FlaskConical, Gauge, Home, LayoutDashboard, ListOrdered, Map, Settings,
   ShieldCheck, SlidersHorizontal, Truck, Users, Waves, type LucideIcon,
 } from 'lucide-react'
 import type { Role } from '../data/types'
@@ -20,6 +20,7 @@ export interface RoleMeta {
 const overview: NavItem = { to: '/overview', label: 'Overview', icon: LayoutDashboard }
 const map: NavItem = { to: '/map', label: 'Groundwater Intelligence', icon: Map }
 const alerts: NavItem = { to: '/alerts', label: 'Alerts & Notifications', icon: Bell }
+const sim: NavItem = { to: '/simulation', label: '3D Aquifer Simulation', icon: Box }
 
 export const ROLES: RoleMeta[] = [
   {
@@ -29,7 +30,7 @@ export const ROLES: RoleMeta[] = [
       { to: '/rwa', label: 'Community Resilience', icon: Droplets },
       { to: '/rwa/borewells', label: 'Borewell Monitoring', icon: Waves },
       { to: '/rwa/what-if', label: 'Scenario Simulator', icon: SlidersHorizontal },
-      map, alerts],
+      sim, map, alerts],
   },
   {
     id: 'board', label: 'Water Board', who: 'HMWSSB and the Groundwater Department', question: 'Where do we act first this week?',
@@ -37,7 +38,7 @@ export const ROLES: RoleMeta[] = [
     nav: [overview, map,
       { to: '/board', label: 'Action Priorities', icon: ListOrdered },
       { to: '/board/tankers', label: 'Tanker Intelligence', icon: Truck },
-      alerts],
+      sim, alerts],
   },
   {
     id: 'tanker', label: 'Tanker operators', who: 'Authorised tanker fleets', question: 'Where will demand be next week?',
@@ -50,7 +51,7 @@ export const ROLES: RoleMeta[] = [
     nav: [overview, map,
       { to: '/research', label: 'Research & Insights', icon: FlaskConical },
       { to: '/research/model', label: 'Model & Backtest', icon: Gauge },
-      { to: '/research/data', label: 'Data Provenance', icon: Database }],
+      { to: '/research/data', label: 'Data Provenance', icon: Database }, sim],
   },
   {
     id: 'admin', label: 'Administrator', who: 'Platform operations', question: 'Is the platform healthy?',
@@ -70,7 +71,7 @@ export const FOOTER_NAV: NavItem[] = [
 ]
 
 export const PAGE_TITLES: Record<string, string> = {
-  '/overview': 'Overview', '/map': 'Groundwater Intelligence', '/alerts': 'Alerts & Notifications', '/settings': 'Settings', '/how': 'How it works',
+  '/overview': 'Overview', '/map': 'Groundwater Intelligence', '/simulation': '3D Aquifer Simulation', '/alerts': 'Alerts & Notifications', '/settings': 'Settings', '/how': 'How it works',
   '/rwa': 'Community Resilience', '/rwa/borewells': 'Borewell Monitoring', '/rwa/what-if': 'Scenario Simulator',
   '/board': 'Action Priorities', '/board/tankers': 'Tanker Intelligence', '/tanker': 'Tanker Intelligence',
   '/research': 'Research & Insights', '/research/model': 'Model & Backtest', '/research/data': 'Data Provenance',
