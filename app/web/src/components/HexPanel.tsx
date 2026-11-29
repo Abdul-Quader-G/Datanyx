@@ -1,8 +1,7 @@
 import { Copy, Waves, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GM_HEX } from '../data/city'
-import { BOREWELLS } from '../data/community'
+import { borewellsOf, communityAtHex } from '../data/community'
 import type { Cell } from '../data/types'
 import { ConfidenceBadge, DataKind, EmptyState, RangeBar, RiskBadge } from './ui'
 
@@ -15,16 +14,17 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
   const spread = (cell.dtw_p95 - cell.dtw_p05) * 0.8
   const f05 = +Math.max(0.5, f50 - spread).toFixed(1)
   const f95 = +(f50 + spread).toFixed(1)
-  const wells = cell.h3 === GM_HEX ? BOREWELLS : []
+  const com = communityAtHex(cell.h3)
+  const wells = com ? borewellsOf(com.id) : []
   const copy = () => {
     navigator.clipboard?.writeText(cell.h3).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => {})
   }
 
   return (
-    <aside className="glass-top flex animate-fadeUp flex-col rounded-card border border-line bg-surface shadow-card dark:rounded-[20px]" aria-label={`Details for ${cell.locality}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5">
+    <div className="flex flex-col" aria-label={`Details for ${cell.locality}`}>
+      <div className="flex items-start justify-between gap-3 border-b border-line py-5 pl-6 pr-14">
         <div className="min-w-0">
-          <p className="eyebrow">{cell.division} division</p>
+          <p className="hud text-accent">{cell.division} division</p>
           <h2 className="mt-1 font-display text-2xl font-bold text-slate">{cell.locality}</h2>
           <button onClick={copy} className="mt-1 inline-flex items-center gap-1.5 font-mono text-[13px] text-muted hover:text-slate" title="Copy H3 cell ID">
             {cell.h3} <Copy size={13} /> {copied && <span className="font-sans text-xs text-emerald">Copied</span>}
@@ -47,7 +47,7 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
           </div>
           <p className="mt-1 text-sm text-muted">P5–P95 range</p>
           <p className="num text-2xl font-semibold text-slate">{cell.dtw_p05}–{cell.dtw_p95} m <span className="text-md font-normal text-muted">median {cell.dtw_p50} m</span></p>
-          <div className="mt-3"><RangeBar lo={cell.dtw_p05} mid={cell.dtw_p50} hi={cell.dtw_p95} max={60} unit=" m" /></div>
+          <div className="mt-3"><RangeBar lo={cell.dtw_p05} mid={cell.dtw_p50} hi={cell.dtw_p95} max={100} unit=" m" /></div>
         </section>
 
         <section className="grid grid-cols-2 gap-4">
@@ -101,7 +101,7 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
             <ul className="mt-2 divide-y divide-line">
               {wells.map((w) => (
                 <li key={w.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div><p className="text-sm font-medium text-slate">{w.name} · Green Meadows</p><p className="text-[13px] text-muted">pump intake {w.intake_m} m</p></div>
+                  <div><p className="text-sm font-medium text-slate">{w.name} · {com?.name}</p><p className="text-[13px] text-muted">pump intake {w.intake_m} m</p></div>
                   <RiskBadge p={w.p_premonsoon} />
                 </li>
               ))}
@@ -116,6 +116,6 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 py-3">
         <span className="hud text-muted">Forecast horizon 26 weeks</span>
       </div>
-    </aside>
+    </div>
   )
 }

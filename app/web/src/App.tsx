@@ -12,7 +12,6 @@ import Landing from './pages/Landing'
 import RolePicker from './pages/RolePicker'
 import MapPage from './pages/MapPage'
 import Overview from './pages/Overview'
-import ResearchData from './pages/research/ResearchData'
 import ResearchInsights from './pages/research/ResearchInsights'
 import ResearchModel from './pages/research/ResearchModel'
 import RwaHome from './pages/rwa/RwaHome'
@@ -33,10 +32,12 @@ function Shell() {
   return <AppShell role={effective} />
 }
 
-/** The Water Board's home is Command; other roles keep the shared Overview. */
+/** The Water Board's home is Command and the Urban Planners' is Insights; others keep the shared Overview. */
 function OverviewRoute() {
   const { role } = useStore()
-  return role === 'board' ? <Navigate to="/board" replace /> : <Overview />
+  if (role === 'board') return <Navigate to="/board" replace />
+  if (role === 'research') return <Navigate to="/research" replace />
+  return <Overview />
 }
 
 function HowRoute() {
@@ -74,7 +75,7 @@ export default function App() {
           <Route path="/board/alerts" element={<Navigate to="/alerts" replace />} />
           <Route path="/research" element={<ResearchInsights />} />
           <Route path="/research/model" element={<ResearchModel />} />
-          <Route path="/research/data" element={<ResearchData />} />
+          <Route path="/research/data" element={<Navigate to="/research/model" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

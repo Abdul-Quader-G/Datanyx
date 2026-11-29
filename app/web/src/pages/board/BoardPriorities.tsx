@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import HexMap from '../../components/HexMap'
 import HexPanel from '../../components/HexPanel'
 import { Button, Card, ConfidenceBadge, Explain, Kpi, LevelBadge, Segmented, SectionTitle, td, th } from '../../components/ui'
-import { CELLS, DEMO_RUN_ID, DIVISIONS, GM_HEX } from '../../data/city'
+import { AS_OF, CELLS, DEMO_RUN_ID, DIVISIONS, GM_HEX } from '../../data/city'
 import { DIVISION_FORECASTS } from '../../data/operations'
 import type { Cell } from '../../data/types'
 import { alertsFor } from '../../lib/alerts'
@@ -40,7 +40,7 @@ function exportCsv(rows: Cell[], custom: boolean) {
   rows.forEach((c) => out.push([c.rank_p50, c.rank_p10, c.rank_p90, c.h3, c.locality, c.division, c.pri, c.ci_band, c.pop, c.dtw_p50, c.decline_p50, `"${recommendedAction(c)}"`, custom ? 'custom' : 'v1-default', DEMO_RUN_ID].join(',')))
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' }))
-  a.download = 'JalRakShak-priority-list-2027-03-08.csv'
+  a.download = `JalRakShak-priority-list-${AS_OF}.csv`
   a.click()
   URL.revokeObjectURL(a.href)
 }
@@ -66,7 +66,7 @@ export default function PriorityDetails() {
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">About 900 hexes ranked by the Action Priority Index. Rank ranges come from 100 model runs; treat heavily overlapping ranges as tied. <span className="hud ml-1">Weights {custom ? 'custom (not saved)' : 'v1 · default'}</span></p>
+        <p className="text-sm text-muted">{CELLS.length.toLocaleString('en-IN')} hexes ranked by the Action Priority Index. Rank ranges come from 100 model runs; treat heavily overlapping ranges as tied. <span className="hud ml-1">Weights {custom ? 'custom (not saved)' : 'v1 · default'}</span></p>
         <div className="flex flex-wrap gap-2">
           <Button icon={SlidersHorizontal} variant={showW ? 'subtle' : 'secondary'} onClick={() => setShowW(!showW)}>Priority weights</Button>
           <Button icon={Download} onClick={() => exportCsv(rows, custom)}>Export CSV</Button>

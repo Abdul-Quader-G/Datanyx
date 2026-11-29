@@ -7,13 +7,13 @@ import { clockTime, shortDate, timeAgo } from '../lib/format'
 import { useStore } from '../lib/store'
 
 export default function AlertsPage() {
-  const { role, tankersBooked } = useStore()
+  const { role, tankersBooked, communityId } = useStore()
   const [level, setLevel] = useState<'all' | Alert['level']>('all')
   const [scope, setScope] = useState('Serilingampally division')
   const [text, setText] = useState('Borewells in Serilingampally are under severe stress. Book tankers early, stagger community pumps and avoid deepening borewells this month.')
   const [toast, setToast] = useState<string | null>(null)
   const clear = useCallback(() => setToast(null), [])
-  const all = alertsFor(role).filter((a) => !(tankersBooked && a.rule === 'Order tankers now'))
+  const all = alertsFor(role, communityId).filter((a) => !(tankersBooked && a.rule === 'Order tankers now'))
   const list = all.filter((a) => level === 'all' || a.level === level)
   const count = (l: Alert['level']) => all.filter((a) => a.level === l).length
 

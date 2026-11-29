@@ -1,8 +1,9 @@
 import ReactECharts from 'echarts-for-react'
 import type { EChartsOption } from 'echarts'
-import { buildFanChart, buildStorage } from '../data/community'
+import { ONSET_DAY, buildFanChart, buildStorage, resilienceOf } from '../data/community'
+import { AS_OF } from '../data/city'
 import type { Borewell, Bundle, DivisionForecast } from '../data/types'
-import { shortDate } from '../lib/format'
+import { formatProb, shortDate } from '../lib/format'
 import { useDark } from '../lib/theme'
 import { STORY } from '../lib/tokens'
 
@@ -32,16 +33,21 @@ function chartTheme(dark: boolean) {
   const LABEL = (color: string = C.slate) => ({ ...AX, color, fontSize: 12, fontWeight: 500 as const })
   return { C, AX, GRID, TIP, LABEL, BAND: t.band }
 }
-const useChartTheme = () => chartTheme(useDark())
+export const useChartTheme = () => chartTheme(useDark())
 
 /** Depth-to-water fan chart (P5/P25/P50/P75/P95). Depth increases downward, like a borehole log. */
-export function FanChart({ narrowed = false, intakes = [] as { label: string; depth: number }[], height = 340 }) {
+export function FanChart({ narrowed = false, intakes = [] as { label: string; depth: number }[], height = 340, communityId }: { narrowed?: boolean; intakes?: { label: string; depth: number }[]; height?: number; communityId?: string }) {
   const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
-  const { history, forecast } = buildFanChart(narrowed)
+  const { history, forecast } = buildFanChart(narrowed, communityId)
   const dates = [...history.map((h) => h.date), ...forecast.slice(1).map((f) => f.date)]
   const nH = history.length
   const pad = (arr: (number | null)[]) => [...Array(nH - 1).fill(null), ...arr]
   const f = forecast
+  // Axis from the data (history, 90% band, intakes), rounded out to 5 m; about six date labels whatever the length
+  const vals = [...history.flatMap((h) => [h.p50, h.obs ?? h.p50]), ...f.flatMap((p) => [p.p05, p.p95]), ...intakes.map((i) => i.depth)]
+  const yMin = Math.max(0, Math.floor((Math.min(...vals) - 2) / 5) * 5)
+  const yMax = Math.ceil((Math.max(...vals) + 2) / 5) * 5
+  const every = Math.max(1, Math.ceil(dates.length / 6))
   const option: EChartsOption = {
     animationDuration: 700,
     grid: { left: 52, right: 20, top: 30, bottom: 56 },
@@ -58,8 +64,8 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
         return `<b>${shortDate(p.date)}</b> · forecast<br/>90% range: <b>${p.p05}–${p.p95} m</b><br/>50% range: ${p.p25}–${p.p75} m<br/>Median: ${p.p50} m`
       },
     },
-    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: 30 }, axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false } },
-    yAxis: { type: 'value', inverse: true, min: 20, max: 52, name: 'Metres below ground', nameLocation: 'start', nameGap: 12, nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
+    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: every - 1, hideOverlap: true }, axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false } },
+    yAxis: { type: 'value', inverse: true, min: yMin, max: yMax, name: 'Metres below ground', nameLocation: 'start', nameGap: 12, nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
     series: [
       { type: 'line', data: pad(f.map((p) => p.p05)), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
       { name: '90% range (P5–P95)', type: 'line', data: pad(f.map((p) => +(p.p95 - p.p05).toFixed(2))), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.f95 }, itemStyle: { color: BAND.f95i }, silent: true },
@@ -72,7 +78,7 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
           silent: true, symbol: 'none',
           data: [
             { xAxis: nH - 1, lineStyle: { color: C.slate, type: 'solid', width: 1 }, label: { formatter: 'Today', ...LABEL(), position: 'insideEndTop' } },
-            { xAxis: nH - 1 + 92, lineStyle: { color: C.teal, type: 'dashed' }, label: { formatter: 'Monsoon onset (median)', ...LABEL(C.emerald), position: 'insideEndTop' } },
+            { xAxis: nH - 1 + ONSET_DAY, lineStyle: { color: C.teal, type: 'dashed' }, label: { formatter: 'Monsoon onset (median)', ...LABEL(C.emerald), position: 'insideEndTop' } },
             ...intakes.map((it) => ({ yAxis: it.depth, lineStyle: { color: C.coral, type: 'dashed' as const, width: 1.2 }, label: { formatter: `${it.label} pump intake · ${it.depth} m`, ...LABEL(C.coral), position: 'insideStartTop' as const } })),
           ],
         },
@@ -85,10 +91,13 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
 
 /** Storage simulation (spec §6.7): stored water over 14 days, with and without booking tankers. */
 /** `compact`: small inline version (no legend, axis name or marker label), e.g. inside a chat card. */
-export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label = 'No action', compact = false }: { withTankers: boolean; netDraw?: number; height?: number; label?: string; compact?: boolean }) {
+export function StorageChart({ withTankers, netDraw, height = 260, label = 'No action', compact = false, communityId }: { withTankers: boolean; netDraw?: number; height?: number; label?: string; compact?: boolean; communityId?: string }) {
   const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
-  const base = buildStorage(netDraw, false)
-  const alt = buildStorage(netDraw, true)
+  const base = buildStorage(netDraw, false, communityId)
+  const alt = buildStorage(netDraw, true, communityId)
+  const orderBy = resilienceOf(communityId).order_by
+  const orderIdx = Math.max(0, Math.round((new Date(orderBy + 'T00:00:00').getTime() - new Date(AS_OF + 'T00:00:00').getTime()) / 86400000))
+  const orderLabel = `Order by ${shortDate(orderBy)}`
   const option: EChartsOption = {
     animationDuration: 500,
     grid: compact ? { left: 34, right: 8, top: 10, bottom: 22 } : { left: 48, right: 16, top: 26, bottom: 54 },
@@ -101,9 +110,9 @@ export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label 
       { name: `Likely range, ${label.toLowerCase()}`, type: 'line', data: base.map((r) => +(r.p90 - r.p10).toFixed(1)), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.risk }, itemStyle: { color: BAND.riski }, tooltip: { show: false } },
       {
         name: `${label} (median)`, type: 'line', data: base.map((r) => r.p50), symbol: 'none', lineStyle: { color: C.coral, width: 2.2 }, itemStyle: { color: C.coral },
-        markLine: { silent: true, symbol: 'none', data: [{ xAxis: 4, lineStyle: { color: C.slate, type: 'dashed' }, label: compact ? { show: false } : { formatter: 'Order by 12 Mar', ...LABEL(), position: 'insideEndTop' } }] },
+        markLine: { silent: true, symbol: 'none', data: [{ xAxis: orderIdx, lineStyle: { color: C.slate, type: 'dashed' }, label: compact ? { show: false } : { formatter: orderLabel, ...LABEL(), position: 'insideEndTop' } }] },
       },
-      ...(withTankers ? [{ name: 'Tankers booked by 12 Mar', type: 'line' as const, data: alt.map((r) => r.p50), symbol: 'circle', symbolSize: 5, lineStyle: { color: C.emerald, width: 2.2 }, itemStyle: { color: C.emerald } }] : []),
+      ...(withTankers ? [{ name: `Tankers booked by ${shortDate(orderBy)}`, type: 'line' as const, data: alt.map((r) => r.p50), symbol: 'circle', symbolSize: 5, lineStyle: { color: C.emerald, width: 2.2 }, itemStyle: { color: C.emerald } }] : []),
     ],
   }
   return <ReactECharts option={option} style={{ height }} notMerge />
@@ -147,9 +156,9 @@ export function FailureChart({ wells, height = 240 }: { wells: Borewell[]; heigh
     animationDuration: 500,
     grid: { left: 44, right: 12, top: 20, bottom: 54 },
     legend: { type: 'scroll', bottom: 0, left: 0, itemWidth: 14, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate } },
-    tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => `${Math.round(Number(v) * 100)}%` },
+    tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => formatProb(Number(v)) },
     xAxis: { type: 'category', data: wells.map((w) => w.name), axisLabel: { ...AX, fontSize: 13, color: C.slate }, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
-    yAxis: { type: 'value', max: 1, axisLabel: { ...AX, formatter: (v: number) => `${v * 100}%` }, splitLine: GRID },
+    yAxis: { type: 'value', max: 1, axisLabel: { ...AX, formatter: (v: number) => (v === 0 ? 'None' : v === 1 ? 'Certain' : `${Math.round(v * 100)} in 100`) }, splitLine: GRID },
     series: [
       { name: 'Within 30 days', type: 'bar', data: wells.map((w) => w.p30), itemStyle: { color: C.sage, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 22 },
       { name: 'Within 60 days', type: 'bar', data: wells.map((w) => w.p60), itemStyle: { color: C.teal, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 22 },
