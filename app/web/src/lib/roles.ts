@@ -1,4 +1,4 @@
-import { Box, Building2, Calculator, Database, FlaskConical, Gauge, Home, LayoutDashboard, Map, type LucideIcon } from 'lucide-react'
+import { Box, Building2, Calculator, Database, FlaskConical, Gauge, Home, Map, type LucideIcon } from 'lucide-react'
 import type { Role } from '../data/types'
 
 /** A workspace tab. `match` lists the paths that mark it active (defaults to `to`). */
@@ -16,7 +16,6 @@ export interface RoleMeta {
   nav: NavItem[]
 }
 
-const overview: NavItem = { to: '/overview', label: 'Overview', icon: LayoutDashboard }
 const map: NavItem = { to: '/map', label: 'Groundwater map', icon: Map }
 
 export const ROLES: RoleMeta[] = [
@@ -40,11 +39,11 @@ export const ROLES: RoleMeta[] = [
   },
   {
     id: 'research', label: 'Urban Planners', who: 'GHMC planners, researchers and city officials', question: 'Where should the city invest to protect groundwater?',
-    icon: FlaskConical, account: 'GHMC urban planning cell', person: 'Urban Planner', home: '/overview',
+    icon: FlaskConical, account: 'GHMC urban planning cell', person: 'Urban Planner', home: '/research',
     nav: [
-      overview, map,
-      { to: '/research', label: 'Research & insights', icon: FlaskConical },
-      { to: '/research/model', label: 'Model & data', icon: Database, match: ['/research/model', '/research/data'] },
+      { to: '/research', label: 'Insights', icon: FlaskConical },
+      map,
+      { to: '/research/model', label: 'Model & data', icon: Database },
     ],
   },
 ]
@@ -56,7 +55,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/overview': 'Overview', '/map': 'Groundwater map', '/simulation': '3D twin', '/alerts': 'Alerts', '/settings': 'Settings', '/how': 'How it works',
   '/rwa': 'Home',
   '/board': 'Command', '/board/procurement': 'Procurement',
-  '/research': 'Research & Insights', '/research/model': 'Model & Backtest', '/research/data': 'Data Provenance',
+  '/research': 'Insights', '/research/model': 'Model & data',
 }
 
 export function roleForPath(path: string): Role | null {

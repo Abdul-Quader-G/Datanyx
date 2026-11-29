@@ -1,3 +1,5 @@
+import { MODEL_RUN } from '../data/city'
+
 export const pct = (p: number) => `${Math.round(p * 100)}%`
 
 export function inr(n: number) {
@@ -16,7 +18,7 @@ export function dayDate(iso: string) {
   return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
-export function timeAgo(iso: string, now = new Date('2027-03-08T07:30:00+05:30')) {
+export function timeAgo(iso: string, now = new Date(new Date(MODEL_RUN).getTime() + 30 * 60000)) {
   const mins = Math.round((now.getTime() - new Date(iso).getTime()) / 60000)
   if (mins < 1) return 'just now'
   if (mins < 60) return `${mins} min ago`

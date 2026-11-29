@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { MessageCircle, SendHorizontal, SlidersHorizontal, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { runWhatIf, type WhatIfInput, type WhatIfResult } from '../data/community'
-import { ASSISTANT_OPEN_EVENT, MIX_PRESETS, NO_CHANGE, askAssistant, describeMix, mixSummary, runMix } from '../lib/assistant'
+import { ASSISTANT_OPEN_EVENT, MIX_PRESETS, NO_CHANGE, askAssistant, describeMix, mixSummary, whatIf } from '../lib/assistant'
 import { BRAND_NAME } from '../lib/brand'
 import { inr } from '../lib/format'
 import { useStore } from '../lib/store'
@@ -23,9 +23,9 @@ type Msg =
   | { id: number; from: 'bot'; kind: 'builder' }
 
 let nextId = 1
-const greet = (): Msg => ({ id: nextId++, from: 'bot', text: 'Pick a recommended mix to see how many extra days it buys before Borewell 2 fails, or build your own.', chips: true })
+const greet = (): Msg => ({ id: nextId++, from: 'bot', text: 'Pick a recommended mix to see how many extra days it buys before your first borewell fails, or build your own.', chips: true })
 
-function ResultCard({ input, result, live }: { input: WhatIfInput; result: WhatIfResult; live?: boolean }) {
+function ResultCard({ input, result, live, communityId }: { input: WhatIfInput; result: WhatIfResult; live?: boolean; communityId?: string }) {
   return (
     <div className="rounded-[14px] border border-line bg-canvas p-3.5" aria-live={live ? 'polite' : undefined}>
       <div className="flex items-end justify-between gap-3">
@@ -42,7 +42,7 @@ function ResultCard({ input, result, live }: { input: WhatIfInput; result: WhatI
         </div>
       </div>
       <p className="hud mt-3 text-[10px] text-muted">Tank, next 14 days · {describeMix(input)}</p>
-      <StorageChart compact withTankers={input.tankers} netDraw={result.net_draw} label={describeMix(input) === 'no changes' ? 'No action' : 'With your changes'} height={120} />
+      <StorageChart compact withTankers={input.tankers} netDraw={result.net_draw} label={describeMix(input) === 'no changes' ? 'No action' : 'With your changes'} height={120} communityId={communityId} />
       <p className="hud text-[10px] text-muted">kL stored · line = median · band = likely range{input.tankers ? ' · dots = with tankers' : ''}</p>
     </div>
   )
@@ -69,7 +69,7 @@ function Bubble({ from, children }: { from: 'user' | 'bot'; children: ReactNode 
 }
 
 export default function AskAssistant() {
-  const { wells, tankersBooked } = useStore()
+  const { wells, tankersBooked, communityId } = useStore()
   const [open, setOpen] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>(() => [greet()])
   const [mix, setMix] = useState<WhatIfInput>(NO_CHANGE)
@@ -79,7 +79,16 @@ export default function AskAssistant() {
   const button = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const mixResult = useMemo(() => runWhatIf(mix), [mix])
+  // Instant answer from the local model; replaced by the live API's answer when it arrives (same model)
+  const local = useMemo(() => runWhatIf(mix, communityId), [mix, communityId])
+  const [liveResult, setLiveResult] = useState<{ key: string; r: WhatIfResult } | null>(null)
+  const mixKey = `${communityId}|${JSON.stringify(mix)}`
+  useEffect(() => {
+    let alive = true
+    const t = window.setTimeout(() => { whatIf(mix, communityId).then((r) => { if (alive) setLiveResult({ key: mixKey, r }) }) }, 250)
+    return () => { alive = false; window.clearTimeout(t) }
+  }, [mixKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const mixResult = liveResult?.key === mixKey ? liveResult.r : local
   const hasBuilder = msgs.some((m) => 'kind' in m && m.kind === 'builder')
 
   const close = useCallback(() => { setOpen(false); button.current?.focus() }, [])
@@ -109,8 +118,8 @@ export default function AskAssistant() {
   const push = (...m: Msg[]) => setMsgs((xs) => [...xs, ...m])
   const pickPreset = (id: string) => {
     const p = MIX_PRESETS.find((q) => q.id === id)!
-    const r = runMix(p.x)
-    push({ id: nextId++, from: 'user', text: p.label }, { id: nextId++, from: 'bot', kind: 'result', text: mixSummary(p.x, r.result), input: r.input, result: r.result })
+    push({ id: nextId++, from: 'user', text: p.label })
+    whatIf(p.x, communityId).then((result) => push({ id: nextId++, from: 'bot', kind: 'result', text: mixSummary(p.x, result), input: p.x, result }))
   }
   const buildOwn = () => {
     if (hasBuilder) { document.getElementById('mix-builder')?.scrollIntoView({ block: 'nearest' }); return }
@@ -123,7 +132,7 @@ export default function AskAssistant() {
     setText('')
     push({ id: nextId++, from: 'user', text: q })
     setBusy(true)
-    const r = await askAssistant(q, { wells, tankersBooked })
+    const r = await askAssistant(q, { wells, tankersBooked, communityId })
     setBusy(false)
     push(r.mix
       ? { id: nextId++, from: 'bot', kind: 'result', text: r.text, input: r.mix.input, result: r.mix.result }
@@ -185,7 +194,7 @@ export default function AskAssistant() {
                       <Switch id="ask-tankers" on={mix.tankers} onChange={(v) => setMix({ ...mix, tankers: v })} label="Book 2 × 10 kL tankers" sub="Authorised band ₹1,000–1,600 per 10 kL" />
                     </div>
                     <p className="pt-1">{mixSummary(mix, mixResult)}</p>
-                    <ResultCard input={mix} result={mixResult} live />
+                    <ResultCard input={mix} result={mixResult} live communityId={communityId} />
                   </Bubble>
                 )
               }
@@ -193,7 +202,7 @@ export default function AskAssistant() {
                 return (
                   <Bubble key={m.id} from="bot">
                     <p>{m.text}</p>
-                    <ResultCard input={m.input} result={m.result} />
+                    <ResultCard input={m.input} result={m.result} communityId={communityId} />
                   </Bubble>
                 )
               }

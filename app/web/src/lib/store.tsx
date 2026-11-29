@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import type { Borewell, Role } from '../data/types'
-import { BOREWELLS } from '../data/community'
+import { AS_OF } from '../data/city'
+import { HERO_ID, addDays, borewellsOf, getCommunity } from '../data/community'
 
 export type Lang = 'en' | 'te'
 
@@ -13,6 +14,9 @@ interface Store {
   lang: Lang
   setLang: (l: Lang) => void
   wells: Borewell[]
+  /** Resident workspace: which (simulated) community is shown */
+  communityId: string
+  setCommunity: (id: string) => void
   reports: Report[]
   addReport: (well: string, status: Report['status']) => { before: string; after: string } | null
   interventions: Intervention[]
@@ -52,10 +56,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return r && (VALID_ROLES as string[]).includes(r) ? (r as Role) : null
   })
   const [lang, setLangState] = useState<Lang>(() => load<Lang>('jalrakshak.lang', 'en'))
-  const [wells, setWells] = useState<Borewell[]>(BOREWELLS)
+  const [communityId, setCommunityId] = useState<string>(() => getCommunity(load<string>('jalrakshak.community', HERO_ID)).id)
+  const [wells, setWells] = useState<Borewell[]>(() => borewellsOf(communityId))
   const [reports, setReports] = useState<Report[]>([
-    { id: 'r0', well: 'BW3', status: 'ok', at: '2027-03-07T19:40:00+05:30' },
-    { id: 'r-1', well: 'BW2', status: 'ok', at: '2027-03-05T08:10:00+05:30' },
+    { id: 'r0', well: 'BW3', status: 'ok', at: `${addDays(AS_OF, -1)}T19:40:00+05:30` },
+    { id: 'r-1', well: 'BW2', status: 'ok', at: `${addDays(AS_OF, -3)}T08:10:00+05:30` },
   ])
   const [interventions, setInterventions] = useState<Intervention[]>([])
   const [tankersBooked, setTankersBooked] = useState(false)
@@ -68,6 +73,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     lang,
     setLang: (l) => { setLangState(l); save('jalrakshak.lang', l) },
     wells,
+    communityId,
+    setCommunity: (id) => { const c = getCommunity(id).id; setCommunityId(c); save('jalrakshak.community', c); setWells(borewellsOf(c)); setTankersBooked(false) },
     reports,
     addReport: (wellId, status) => {
       const now = new Date().toISOString()
@@ -106,7 +113,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setArea,
     seenAlerts,
     setSeenAlerts,
-  }), [role, lang, wells, reports, interventions, tankersBooked, area, seenAlerts])
+  }), [role, lang, wells, communityId, reports, interventions, tankersBooked, area, seenAlerts])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

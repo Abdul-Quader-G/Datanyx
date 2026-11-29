@@ -6,7 +6,13 @@ import { DEMO_RUN_ID } from '../data/city'
 import { addDays } from '../data/community'
 import { dayDate } from '../lib/format'
 import { AquiferSim, SIM_SWATCH, type View, type WellStatus } from '../sim/aquifer'
-import { FAN, HORIZON, ONSET, rainy, wellsAt, type StoryWell } from '../sim/story'
+import { FAN, HORIZON, ONSET, WELLS, rainy, wellsAt, type StoryWell } from '../sim/story'
+import { AS_OF } from '../data/city'
+import { HERO_FACTS as F } from '../data/facts'
+import { RESILIENCE, borewellsOf } from '../data/community'
+
+const ORDER_DAY = Math.max(0, Math.round((new Date(RESILIENCE.order_by + 'T00:00:00').getTime() - new Date(AS_OF + 'T00:00:00').getTime()) / 86400000))
+const WELL_MARKERS = borewellsOf().filter((w) => WELLS.some((x) => x.id === w.id) && w.win_p50 != null).map((w) => ({ day: w.win_p50, short: w.name.replace('Borewell ', 'BW'), first: w.name === F.firstWell }))
 
 const TONE: Record<WellStatus, 'green' | 'amber' | 'red' | 'brand'> = { Running: 'green', 'At risk': 'amber', Dry: 'red', Recovered: 'brand' }
 // HUD status colours: fixed meaning scale (running = aqua, at risk = amber, dry = critical)
@@ -78,11 +84,10 @@ export default function Simulation() {
   }, [playing, speed])
 
   const markers = [
-    { day: 4, label: 'Order tankers' },
-    { day: stagger ? 52 : 41, label: 'BW2 median failure' },
+    { day: ORDER_DAY, label: 'Order tankers' },
+    ...WELL_MARKERS.map((w) => ({ day: Math.max(0, Math.min(HORIZON, (w.day ?? HORIZON) + (stagger && w.first ? F.staggerGain.p50 : 0))), label: `${w.short} median failure` })),
     { day: ONSET, label: 'Monsoon' },
-    { day: stagger ? 124 : 118, label: 'BW3 median failure' },
-  ]
+  ].sort((a, b) => a.day - b.day)
 
   return (
     <div>
@@ -136,7 +141,7 @@ export default function Simulation() {
         {/* Timeline + HUD (bottom) */}
         <div className={clsx(GLASS, 'absolute inset-x-3 bottom-3 z-10 rounded-[20px] px-4 pb-3 pt-3 sm:px-5')}>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2" aria-live="off">
-            <p className="hud text-slate">Day <span className="num">{d}</span> of {HORIZON} <span className="text-muted">·</span> {dayDate(addDays('2027-03-08', d))}</p>
+            <p className="hud text-slate">Day <span className="num">{d}</span> of {HORIZON} <span className="text-muted">·</span> {dayDate(addDays(AS_OF, d))}</p>
             <span className="flex items-center gap-2">
               <Badge tone={monsoon ? 'info' : 'amber'}>{monsoon ? 'Monsoon' : 'Dry season'}</Badge>
               {raining && <Badge tone="info"><CloudRain size={14} /> Raining</Badge>}
@@ -196,8 +201,8 @@ export default function Simulation() {
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <Explain><b>Why Borewell 2 fails first:</b> its pump sits at 46 m, only a few metres below the water table. When Borewell 3 runs at the same time, the two cones overlap and pull the water at Borewell 2 down 4.5 m.</Explain>
-        <Explain><b>Staggering</b> keeps the same daily volume but runs the pumps at different hours, so each cone recovers. Drawdown at Borewell 2 falls to 2.1 m and its median failure moves from day 41 to day 52.</Explain>
+        <Explain><b>Why {F.firstWell} fails first:</b> its pump sits at {F.firstWellIntake} m, the shallowest of the {F.wellCount}. When the other wells pump at the same time their cones overlap and pull the water at {F.firstWell} down further.</Explain>
+        <Explain><b>Staggering</b> keeps the same daily volume but runs the pumps at different hours, so each cone recovers. It delays {F.firstWell}'s failure by a median {F.staggerGain.p50} days (likely {F.staggerGain.p10}–{F.staggerGain.p90}).</Explain>
         <Explain><Eye size={14} className="mr-1 inline" /><b>Vertical scale is exaggerated</b> so metres of change are visible. Layers, depths and well positions are illustrative; the water-table path is the median forecast for this hex. <Camera size={14} className="ml-1 inline" /> Drag to rotate, scroll to zoom.</Explain>
       </div>
     </div>

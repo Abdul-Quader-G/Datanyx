@@ -1,6 +1,7 @@
 import ReactECharts from 'echarts-for-react'
 import type { EChartsOption } from 'echarts'
-import { buildFanChart, buildStorage } from '../data/community'
+import { ONSET_DAY, buildFanChart, buildStorage, resilienceOf } from '../data/community'
+import { AS_OF } from '../data/city'
 import type { Borewell, Bundle, DivisionForecast } from '../data/types'
 import { shortDate } from '../lib/format'
 import { useDark } from '../lib/theme'
@@ -32,12 +33,12 @@ function chartTheme(dark: boolean) {
   const LABEL = (color: string = C.slate) => ({ ...AX, color, fontSize: 12, fontWeight: 500 as const })
   return { C, AX, GRID, TIP, LABEL, BAND: t.band }
 }
-const useChartTheme = () => chartTheme(useDark())
+export const useChartTheme = () => chartTheme(useDark())
 
 /** Depth-to-water fan chart (P5/P25/P50/P75/P95). Depth increases downward, like a borehole log. */
-export function FanChart({ narrowed = false, intakes = [] as { label: string; depth: number }[], height = 340 }) {
+export function FanChart({ narrowed = false, intakes = [] as { label: string; depth: number }[], height = 340, communityId }: { narrowed?: boolean; intakes?: { label: string; depth: number }[]; height?: number; communityId?: string }) {
   const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
-  const { history, forecast } = buildFanChart(narrowed)
+  const { history, forecast } = buildFanChart(narrowed, communityId)
   const dates = [...history.map((h) => h.date), ...forecast.slice(1).map((f) => f.date)]
   const nH = history.length
   const pad = (arr: (number | null)[]) => [...Array(nH - 1).fill(null), ...arr]
@@ -72,7 +73,7 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
           silent: true, symbol: 'none',
           data: [
             { xAxis: nH - 1, lineStyle: { color: C.slate, type: 'solid', width: 1 }, label: { formatter: 'Today', ...LABEL(), position: 'insideEndTop' } },
-            { xAxis: nH - 1 + 92, lineStyle: { color: C.teal, type: 'dashed' }, label: { formatter: 'Monsoon onset (median)', ...LABEL(C.emerald), position: 'insideEndTop' } },
+            { xAxis: nH - 1 + ONSET_DAY, lineStyle: { color: C.teal, type: 'dashed' }, label: { formatter: 'Monsoon onset (median)', ...LABEL(C.emerald), position: 'insideEndTop' } },
             ...intakes.map((it) => ({ yAxis: it.depth, lineStyle: { color: C.coral, type: 'dashed' as const, width: 1.2 }, label: { formatter: `${it.label} pump intake · ${it.depth} m`, ...LABEL(C.coral), position: 'insideStartTop' as const } })),
           ],
         },
@@ -85,10 +86,13 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
 
 /** Storage simulation (spec §6.7): stored water over 14 days, with and without booking tankers. */
 /** `compact`: small inline version (no legend, axis name or marker label), e.g. inside a chat card. */
-export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label = 'No action', compact = false }: { withTankers: boolean; netDraw?: number; height?: number; label?: string; compact?: boolean }) {
+export function StorageChart({ withTankers, netDraw, height = 260, label = 'No action', compact = false, communityId }: { withTankers: boolean; netDraw?: number; height?: number; label?: string; compact?: boolean; communityId?: string }) {
   const { C, AX, GRID, TIP, LABEL, BAND } = useChartTheme()
-  const base = buildStorage(netDraw, false)
-  const alt = buildStorage(netDraw, true)
+  const base = buildStorage(netDraw, false, communityId)
+  const alt = buildStorage(netDraw, true, communityId)
+  const orderBy = resilienceOf(communityId).order_by
+  const orderIdx = Math.max(0, Math.round((new Date(orderBy + 'T00:00:00').getTime() - new Date(AS_OF + 'T00:00:00').getTime()) / 86400000))
+  const orderLabel = `Order by ${shortDate(orderBy)}`
   const option: EChartsOption = {
     animationDuration: 500,
     grid: compact ? { left: 34, right: 8, top: 10, bottom: 22 } : { left: 48, right: 16, top: 26, bottom: 54 },
@@ -101,9 +105,9 @@ export function StorageChart({ withTankers, netDraw = 17.1, height = 260, label 
       { name: `Likely range, ${label.toLowerCase()}`, type: 'line', data: base.map((r) => +(r.p90 - r.p10).toFixed(1)), stack: 'r', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.risk }, itemStyle: { color: BAND.riski }, tooltip: { show: false } },
       {
         name: `${label} (median)`, type: 'line', data: base.map((r) => r.p50), symbol: 'none', lineStyle: { color: C.coral, width: 2.2 }, itemStyle: { color: C.coral },
-        markLine: { silent: true, symbol: 'none', data: [{ xAxis: 4, lineStyle: { color: C.slate, type: 'dashed' }, label: compact ? { show: false } : { formatter: 'Order by 12 Mar', ...LABEL(), position: 'insideEndTop' } }] },
+        markLine: { silent: true, symbol: 'none', data: [{ xAxis: orderIdx, lineStyle: { color: C.slate, type: 'dashed' }, label: compact ? { show: false } : { formatter: orderLabel, ...LABEL(), position: 'insideEndTop' } }] },
       },
-      ...(withTankers ? [{ name: 'Tankers booked by 12 Mar', type: 'line' as const, data: alt.map((r) => r.p50), symbol: 'circle', symbolSize: 5, lineStyle: { color: C.emerald, width: 2.2 }, itemStyle: { color: C.emerald } }] : []),
+      ...(withTankers ? [{ name: `Tankers booked by ${shortDate(orderBy)}`, type: 'line' as const, data: alt.map((r) => r.p50), symbol: 'circle', symbolSize: 5, lineStyle: { color: C.emerald, width: 2.2 }, itemStyle: { color: C.emerald } }] : []),
     ],
   }
   return <ReactECharts option={option} style={{ height }} notMerge />

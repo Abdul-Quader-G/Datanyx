@@ -79,7 +79,7 @@ export default function WaterRunway({ days, capacity, orderBy, empty, unit = 'kL
       <div className="mt-2 flex gap-1 sm:gap-1.5" aria-hidden>
         {days.map((d, i) => {
           const dt = new Date(d.date + 'T00:00:00')
-          return <span key={d.date} className="hud flex-1 text-center text-[10px] text-muted sm:text-[11px]">{dt.getDate()}{i === 0 ? ' Mar' : ''}</span>
+          return <span key={d.date} className="hud flex-1 text-center text-[10px] text-muted sm:text-[11px]">{dt.getDate()}{i === 0 || dt.getDate() === 1 ? ` ${dt.toLocaleDateString('en-GB', { month: 'short' })}` : ''}</span>
         })}
       </div>
 

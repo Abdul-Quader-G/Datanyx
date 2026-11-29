@@ -1,7 +1,9 @@
 import { ArrowDown, ArrowLeft, CloudRain, Cpu, Database, Hexagon, LayoutDashboard, RotateCcw, Users, Waves } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../components/BrandMark'
+import { AS_OF, META } from '../data/city'
 import { BRAND_NAME } from '../lib/brand'
+import { shortDate } from '../lib/format'
 import { SectionTitle } from '../components/ui'
 
 const LAYERS = [
@@ -92,7 +94,7 @@ export default function HowItWorks({ standalone = false }: { standalone?: boolea
       </div>
 
       <p className="mt-10 rounded-card border border-dashed border-line-strong p-5 text-[15px] leading-relaxed text-slate-2">
-        <b className="text-slate">About this scenario.</b> The scenario is set on 8 March 2027, the date of the specification's worked example. Rainfall, terrain and population layers are real open data; borewells, recorders, communities and tanker bookings are simulated, generated from the specification and scaled to published figures. Green Meadows is an illustrative community.
+        <b className="text-slate">About the data.</b> Data as of {shortDate(AS_OF)} {AS_OF.slice(0, 4)}. Groundwater levels are real CGWB telemetry (DWLR, to {META.dwlr_months[1]}) and rainfall is real IMD data (19 Aug–27 Nov 2026); forecasts, priority and confidence are model estimates built from them. Communities, borewells, tanker bookings and population are simulated and labelled that way. Green Meadows is an illustrative community.
       </p>
     </div>
   )

@@ -7,9 +7,11 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type Re
 import { Link, useLocation } from 'react-router-dom'
 import GroundSection from '../components/GroundSection'
 import { Pill, Reveal, StoryNav, StoryPage, StoryTitle, prefersReducedMotion } from '../components/story'
+import { AS_OF } from '../data/city'
 import { BUNDLES, buildFanChart } from '../data/community'
+import { HERO_FACTS as F, MONSOON_RATIO } from '../data/facts'
 import { BRAND_NAME } from '../lib/brand'
-import { inr } from '../lib/format'
+import { inr, shortDate } from '../lib/format'
 import { ROLES } from '../lib/roles'
 import { STORY } from '../lib/tokens'
 import type { AquiferSim, WellStatus } from '../sim/aquifer'
@@ -59,9 +61,11 @@ function BottomBar({ show }: { show: boolean }) {
 /* ======================================================================= */
 
 const CAPTIONS: { kicker: string; body: ReactNode }[] = [
-  { kicker: '01 · Green Meadows', body: <>This is Green Meadows, Kondapur. 420 people. Three borewells.</> },
-  { kicker: '02 · The water table', body: <>The water under them is falling about <span className="text-amber">1.2 m every month</span>. Across Hyderabad it fell <span className="text-amber">6.85 m</span> in a single year.</> },
-  { kicker: '03 · Borewell 2', body: <>Borewell 2 runs dry in about <span className="text-amber">41 days</span> (likely 21–74). Today, nobody finds out until the tank is empty.</> },
+  { kicker: `01 · ${F.name}`, body: <>This is {F.name}, {F.locality}. {F.residents.toLocaleString('en-IN')} people. {F.wellCount} borewells.</> },
+  { kicker: '02 · The water table', body: <>This monsoon brought only <span className="text-amber">{Math.round(MONSOON_RATIO * 100)}% of normal rain</span>. The water under them is falling about <span className="text-amber">{F.declinePerMonth.toFixed(1)} m every month</span>.</> },
+  { kicker: `03 · ${F.firstWell}`, body: F.firstWellDays.p50 != null
+    ? <>{F.firstWell} runs dry in about <span className="text-amber">{F.firstWellDays.p50} days</span> (likely {F.firstWellDays.p10 ?? 0}–{F.firstWellDays.p90 ?? 'beyond the forecast'}). Today, nobody finds out until the tank is empty.</>
+    : <>{F.firstWell} is closest to failing. Today, nobody finds out until the tank is empty.</> },
 ]
 
 type Tone = 'ok' | 'risk' | 'dry'
@@ -315,7 +319,7 @@ function MiniFan() {
       animation: false,
       grid: { left: 40, right: 8, top: 10, bottom: 24 },
       xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...ax, interval: 30, formatter: (v: string) => new Date(v + 'T00:00:00').toLocaleDateString('en-GB', { month: 'short' }).toUpperCase() }, axisLine: { lineStyle: { color: STORY.glassLine } }, axisTick: { show: false } },
-      yAxis: { type: 'value', inverse: true, min: 32, max: 48, interval: 4, axisLabel: { ...ax, formatter: '{value} m' }, splitLine: { lineStyle: { color: STORY.glassLine } } },
+      yAxis: { type: 'value', inverse: true, scale: true, splitNumber: 4, axisLabel: { ...ax, formatter: (v: number) => `${Math.round(v)} m` }, splitLine: { lineStyle: { color: STORY.glassLine } } },
       series: [
         { type: 'line', data: pad(f.map((p) => p.p05)), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, silent: true },
         { type: 'line', data: pad(f.map((p) => +(p.p95 - p.p05).toFixed(2))), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: STORY.aqua, opacity: 0.14 }, silent: true },
@@ -354,7 +358,7 @@ function Ring({ value }: { value: number }) {
           </div>
         </div>
       </div>
-      <figcaption className="hud mt-4 text-center text-ink-3">Borewell 2 · fails before the monsoon</figcaption>
+      <figcaption className="hud mt-4 text-center text-ink-3">{F.firstWell} · fails before the monsoon</figcaption>
     </figure>
   )
 }
@@ -385,9 +389,9 @@ function ActionList() {
 }
 
 const STEPS: { kicker: string; title: string; body: string; example: string; tone: 'aqua' | 'amber'; visual: ReactNode }[] = [
-  { kicker: 'Forecast', title: 'Forecast', body: 'See how fast the water table under your area is falling, with honest ranges.', example: 'Falling ~1.2 m a month', tone: 'aqua', visual: <MiniFan /> },
-  { kicker: 'Warn', title: 'Warn', body: 'Know which borewell will fail and how many days of water you have left.', example: 'Borewell 2: 62% chance of failing before the monsoon', tone: 'amber', visual: <Ring value={0.62} /> },
-  { kicker: 'Act', title: 'Act', body: 'Get the cheapest actions first, and show authorities where to act first.', example: 'Stagger pumps 2 & 3: +11 days (4–18), ₹0', tone: 'aqua', visual: <ActionList /> },
+  { kicker: 'Forecast', title: 'Forecast', body: 'See how fast the water table under your area is falling, with honest ranges.', example: `Falling ~${F.declinePerMonth.toFixed(1)} m a month (${F.name})`, tone: 'aqua', visual: <MiniFan /> },
+  { kicker: 'Warn', title: 'Warn', body: 'Know which borewell will fail and how many days of water you have left.', example: `${F.firstWell}: ${Math.round(F.firstWellPremonsoon * 100)}% chance of failing before the monsoon`, tone: 'amber', visual: <Ring value={F.firstWellPremonsoon} /> },
+  { kicker: 'Act', title: 'Act', body: 'Get the cheapest actions first, and show authorities where to act first.', example: `${F.bundleA.title}: +${F.bundleA.days_p50} days (${F.bundleA.days_p10}–${F.bundleA.days_p90}), ${inr(F.bundleA.cost_inr)}`, tone: 'aqua', visual: <ActionList /> },
 ]
 
 function StackCard({ i, next }: { i: number; next?: RefObject<HTMLDivElement> }) {
@@ -516,7 +520,7 @@ export default function Landing() {
         <FinalCta ctaRef={ctaRef} />
       </main>
       <footer className="border-t border-glass-line">
-        <p className="hud mx-auto max-w-[1200px] px-4 py-10 text-ink-3 sm:px-8">Built for DATANYX'26 · MJCET Hyderabad · Team : LakeIntel</p>
+        <p className="hud mx-auto max-w-[1200px] px-4 py-10 text-ink-3 sm:px-8">Built for DATANYX'26 · MJCET Hyderabad · Team : LakeIntel · Data as of {shortDate(AS_OF)} {AS_OF.slice(0, 4)}</p>
       </footer>
     </StoryPage>
   )

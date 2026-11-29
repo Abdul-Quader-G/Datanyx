@@ -1,10 +1,11 @@
 import clsx from 'clsx'
 import { RotateCcw } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Card, Details, PageHeader, Segmented, td, th } from '../../components/ui'
 import CostCurve from '../../components/viz/CostCurve'
 import { DEMO_RUN_ID } from '../../data/city'
-import { ASSUMPTIONS, ASSUMPTION_META, planProcurement, rupees, type Assumptions, type RiskLevel } from '../../lib/procurement'
+import { apiPost } from '../../lib/api'
+import { ASSUMPTIONS, ASSUMPTION_META, planProcurement, rupees, type Assumptions, type Plan, type RiskLevel } from '../../lib/procurement'
 
 /*
  * Water Board · Procurement: how many tankers to contract. Everything is computed live from the division
@@ -17,7 +18,18 @@ export default function BoardProcurement() {
   const [horizon, setHorizon] = useState<'14' | '30'>('30')
   const [risk, setRisk] = useState<RiskLevel>('P50')
   const [a, setA] = useState<Assumptions>(ASSUMPTIONS)
-  const plan = useMemo(() => planProcurement(+horizon, risk, a), [horizon, risk, a])
+  // The local plan appears instantly; the API's plan (same method, pipeline/procurement.py) replaces it when it arrives.
+  const local = useMemo(() => planProcurement(+horizon, risk, a), [horizon, risk, a])
+  const key = `${horizon}|${risk}|${JSON.stringify(a)}`
+  const [live, setLive] = useState<{ key: string; plan: Plan } | null>(null)
+  useEffect(() => {
+    let alive = true
+    const t = window.setTimeout(() => {
+      apiPost<Plan>('/api/procurement', { horizon_days: +horizon, risk_level: risk, assumptions: a }).then((p) => { if (alive && p) setLive({ key, plan: p }) })
+    }, 300)
+    return () => { alive = false; window.clearTimeout(t) }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = live?.key === key ? live.plan : local
   const t = plan.total
   const cheaper = plan.savingsVsReactive >= 0
   const edited = (Object.keys(ASSUMPTIONS) as (keyof Assumptions)[]).some((k) => a[k] !== ASSUMPTIONS[k])

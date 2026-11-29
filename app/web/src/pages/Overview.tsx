@@ -3,11 +3,11 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import HexMap from '../components/HexMap'
 import { Badge, Card, ConfidenceBadge, DataKind, Kpi, LevelBadge, SectionTitle } from '../components/ui'
-import { CELLS, GM_HEX } from '../data/city'
+import { AS_OF, CELLS, GM_HEX, META, MODEL_RUN } from '../data/city'
 import { BOREWELLS, RESILIENCE } from '../data/community'
 import { DATA_AS_OF } from '../data/operations'
 import { alertsFor } from '../lib/alerts'
-import { dayDate, timeAgo } from '../lib/format'
+import { clockTime, dayDate, shortDate, timeAgo } from '../lib/format'
 import { ROLE_BY_ID } from '../lib/roles'
 import { useStore } from '../lib/store'
 import type { Role } from '../data/types'
@@ -16,7 +16,7 @@ function Spotlight({ role }: { role: Role }) {
   const top = [...CELLS].sort((a, b) => a.rank_p50 - b.rank_p50)[0]
   const voi = [...CELLS].sort((a, b) => b.voi - a.voi)[0]
   const map: Record<Role, { title: string; value: string; body: string; to: string; cta: string }> = {
-    rwa: { title: 'Green Meadows · GM-014', value: 'About 5 days of water', body: `41% chance the tank runs dry within 7 days. Order tankers by ${dayDate(RESILIENCE.order_by)}.`, to: '/rwa', cta: 'Open Community Resilience' },
+    rwa: { title: 'Green Meadows · GM-014', value: `About ${Math.round(RESILIENCE.dwc_days.p50)} days of water`, body: `${Math.round(RESILIENCE.p_empty.d7 * 100)}% chance the tank runs dry within 7 days. Order tankers by ${dayDate(RESILIENCE.order_by)}.`, to: '/rwa', cta: 'Open Community Resilience' },
     board: { title: 'Highest priority this week', value: `${top.locality} · PRI ${top.pri}`, body: `Rank ${top.rank_p50} (likely ${top.rank_p10}–${top.rank_p90}). ${CELLS.filter((c) => c.pri >= 70).length} hexes score 70 or more.`, to: '/board', cta: 'Open Action Priorities' },
     research: { title: 'Best place for the next monitoring well', value: voi.locality, body: `Value of information ${voi.voi}. Priority ${voi.pri} with nearest data ${voi.nearest_obs_km} km away.`, to: '/research', cta: 'Open Research & Insights' },
   }
@@ -57,12 +57,12 @@ export default function Overview() {
             <div>
               <dt className="flex items-center gap-1.5 text-sm text-muted"><Activity size={15} /> Monitoring status</dt>
               <dd className="mt-1 flex items-center gap-2 text-md font-semibold text-slate"><span className="h-2 w-2 rounded-full bg-risk-low" />Operational</dd>
-              <dd className="text-[13px] text-muted">1 data gap open</dd>
+              <dd className="text-[13px] text-muted">{META.n_stations} telemetry stations · last reading {META.dwlr_months[1]}</dd>
             </div>
             <div>
               <dt className="flex items-center gap-1.5 text-sm text-muted"><Gauge size={15} /> Latest model run</dt>
-              <dd className="num mt-1 text-md font-semibold text-slate">07:01, 8 Mar</dd>
-              <dd className="text-[13px] text-muted">100-member ensemble, 26-week horizon</dd>
+              <dd className="num mt-1 text-md font-semibold text-slate">{clockTime(MODEL_RUN)}, {shortDate(AS_OF)}</dd>
+              <dd className="text-[13px] text-muted">{META.n_members}-member ensemble, forecast to {shortDate(META.horizon_end)}</dd>
             </div>
             <div>
               <dt className="flex items-center gap-1.5 text-sm text-muted"><Waves size={15} /> Data freshness</dt>
@@ -71,7 +71,7 @@ export default function Overview() {
             </div>
             <div>
               <dt className="flex items-center gap-1.5 text-sm text-muted"><MapPin size={15} /> Coverage</dt>
-              <dd className="num mt-1 text-md font-semibold text-slate">{CELLS.length} hexes · ≈ 650 km²</dd>
+              <dd className="num mt-1 text-md font-semibold text-slate">{CELLS.length} hexes · ≈ {Math.round(CELLS.length * 0.74)} km²</dd>
               <dd className="text-[13px] text-muted">Pilot: Gachibowli–Madhapur–Kondapur–Nanakramguda</dd>
             </div>
           </dl>
@@ -85,7 +85,7 @@ export default function Overview() {
         <Kpi icon={Hexagon} label="Monitored H3 cells" value={CELLS.length} context={`Resolution 8 across GHMC; ${pilot} pilot hexes at full data.`} />
         <Kpi icon={AlertTriangle} label="High-priority zones" value={high} tone="alert" context="Hexes with an Action Priority Index of 70 or more." />
         <Kpi icon={Waves} label="Borewells at elevated risk" value={`${riskyWells} of ${BOREWELLS.length}`} context={`Registered pilot wells above 50% pre-monsoon failure risk. ${hazardHexes} hexes have high hazard.`} foot={<DataKind kind="Simulated" />} />
-        <Kpi icon={Droplets} label="Communities under stress" value={`1 of 1`} context="Reporting communities with under 7 days of water: Green Meadows (≈ 5 days)." foot={<DataKind kind="Simulated" />} />
+        <Kpi icon={Droplets} label="Communities under stress" value={`1 of 1`} context={`Reporting communities with under 7 days of water: Green Meadows (≈ ${Math.round(RESILIENCE.dwc_days.p50)} days).`} foot={<DataKind kind="Simulated" />} />
         <Kpi icon={ShieldCheck} label="Model confidence" value={confHM} unit="%" context="Share of hexes rated Medium or High confidence. The rest are shown as ranges only." />
       </div>
 

@@ -28,7 +28,7 @@ export default function CostCurve({ curve, recommended, current, sweetSpot, heig
     const xs = curve.map((p) => Math.round(p.tankers))
     const nearest = (v: number) => curve.reduce((bi, p, i) => (Math.abs(p.tankers - v) < Math.abs(curve[bi].tankers - v) ? i : bi), 0)
     const iRec = nearest(recommended)
-    const iSweet = curve.indexOf(sweetSpot)
+    const iSweet = curve.reduce((bi, p, i) => (p.total < curve[bi].total ? i : bi), 0) // the minimum, by value
     const currentInRange = current >= curve[0].tankers && current <= curve[curve.length - 1].tankers
     const iCur = nearest(current)
     return {

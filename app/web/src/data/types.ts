@@ -1,4 +1,4 @@
-// Shapes mirror the contract files in runs/latest/ (see the team split document).
+// Shapes mirror the pipeline's exports in src/generated/*.json (written by `python pipeline/run.py`).
 export type CiBand = 'High' | 'Medium' | 'Low'
 export type Role = 'rwa' | 'board' | 'research'
 
@@ -101,6 +101,8 @@ export interface Alert {
   confidence?: CiBand
   opened_at: string
   audience: Role[]
+  /** Resident alerts belong to one community */
+  community_id?: string
 }
 
 export interface DivisionForecast {
@@ -113,4 +115,101 @@ export interface DivisionForecast {
   gap_72h: number
   p_gap: number
   price_band: { kl5: [number, number]; kl10: [number, number] }
+}
+
+/* ---------- Pipeline exports (src/generated) ---------- */
+export type DataKindName = 'Observed' | 'Model estimate' | 'Simulated'
+
+export interface Meta {
+  as_of: string
+  model_run: string
+  horizon_end: string
+  monsoon_onset: string
+  premonsoon_cutoff: string
+  generated_at: string
+  seed: number
+  n_members: number
+  final_model: { key: string; name: string; reason: string }
+  n_stations: number
+  n_stations_core: number
+  dwlr_months: [string, string]
+  qc: { valid: number; total: number; pass_pct: number }
+  interannual_sd_m: number
+  monsoon_ratio_2026: number
+  runtime_s?: number
+  ml: { params: Record<string, number>; importance: { feature: string; importance: number }[]; features: string[] }
+  sources: { name: string; period: string; kind: DataKindName; file: string; note?: string }[]
+  limits: string[]
+}
+
+export interface Station {
+  id: string
+  name: string
+  source: string
+  kind: 'DWLR' | 'Periodic'
+  lat: number
+  lng: number
+  in_core_grid: boolean
+  median_depth_m: number
+  first_time: string
+  last_time: string
+  n_valid: number
+  modelled: boolean
+  yoy_change_m?: number
+  yoy_pairs?: number
+  latest_depth_m?: number
+  latest_month?: string
+  nowcast?: { p10: number; p50: number; p90: number }
+  slope_m_per_month?: number
+  cluster?: number
+}
+
+export interface WhatIfCell {
+  days_p10: number; days_p50: number; days_p90: number
+  bw2_win_p50: number; bw2_premonsoon: number
+  dwc_p50: number; net_draw: number; p_gain_14: number
+  series: { p10: number[]; p50: number[]; p90: number[] }
+}
+
+export interface GeneratedCommunity {
+  id: string
+  name: string
+  locality: string
+  lat: number
+  lng: number
+  hex: string
+  residents: number
+  flats: number
+  lpcd: number
+  sump_kl: number
+  overhead_kl: number
+  capacity_kl: number
+  storage_kl: number
+  supply_days_per_week: number
+  supply_kl_per_day_delivered: number
+  municipal: string
+  normal_monsoon_m: number
+  hero: boolean
+  resilience: Resilience
+  bundles: Bundle[]
+  whatif: Record<string, WhatIfCell>
+  storage_base: { p10: number[]; p50: number[]; p90: number[] }
+  net_draw: number
+  fan: {
+    history: { start: string; p50: number[]; obs: (number | null)[] }
+    forecast: { start: string; p05: number[]; p25: number[]; p50: number[]; p75: number[]; p95: number[] }
+  }
+  hex_ci: number
+  hex_decline: number
+  hex_dtw: number
+  seed: number
+}
+
+export interface GeneratedBorewell extends Borewell {
+  community_id: string
+  s0: number
+  yield_kl_day: number
+  win_p25: number | null
+  win_p75: number | null
+  model_status: 'Running' | 'At risk' | 'Dry'
 }

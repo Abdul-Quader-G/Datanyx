@@ -1,8 +1,7 @@
 import { Copy, Waves, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GM_HEX } from '../data/city'
-import { BOREWELLS } from '../data/community'
+import { borewellsOf, communityAtHex } from '../data/community'
 import type { Cell } from '../data/types'
 import { ConfidenceBadge, DataKind, EmptyState, RangeBar, RiskBadge } from './ui'
 
@@ -15,7 +14,8 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
   const spread = (cell.dtw_p95 - cell.dtw_p05) * 0.8
   const f05 = +Math.max(0.5, f50 - spread).toFixed(1)
   const f95 = +(f50 + spread).toFixed(1)
-  const wells = cell.h3 === GM_HEX ? BOREWELLS : []
+  const com = communityAtHex(cell.h3)
+  const wells = com ? borewellsOf(com.id) : []
   const copy = () => {
     navigator.clipboard?.writeText(cell.h3).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => {})
   }
@@ -101,7 +101,7 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
             <ul className="mt-2 divide-y divide-line">
               {wells.map((w) => (
                 <li key={w.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div><p className="text-sm font-medium text-slate">{w.name} · Green Meadows</p><p className="text-[13px] text-muted">pump intake {w.intake_m} m</p></div>
+                  <div><p className="text-sm font-medium text-slate">{w.name} · {com?.name}</p><p className="text-[13px] text-muted">pump intake {w.intake_m} m</p></div>
                   <RiskBadge p={w.p_premonsoon} />
                 </li>
               ))}

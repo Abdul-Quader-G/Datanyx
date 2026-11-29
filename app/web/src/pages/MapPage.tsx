@@ -4,23 +4,25 @@ import { useSearchParams } from 'react-router-dom'
 import HexMap, { type Metric } from '../components/HexMap'
 import HexPanel from '../components/HexPanel'
 import { Button, EmptyState, PageHeader, Segmented, Switch } from '../components/ui'
-import { CELLS, CELL_BY_ID, DEMO_RUN_ID, GM_HEX } from '../data/city'
+import { CELLS, CELL_BY_ID, DEMO_RUN_ID } from '../data/city'
+import { communityInfo } from '../data/community'
 import { useStore, type Area } from '../lib/store'
 
 export default function MapPage() {
-  const { role, area, setArea } = useStore()
+  const { role, area, setArea, communityId } = useStore()
+  const myHex = communityInfo(communityId).hex
   const [params, setParams] = useSearchParams()
   const [metric, setMetric] = useState<Metric>(role === 'research' ? 'voi' : 'pri')
   const [minPri, setMinPri] = useState(0)
   const [conf, setConf] = useState<'all' | 'hm'>('all')
   const [wells, setWells] = useState(true)
-  const selected = params.get('h3') ?? (role === 'rwa' ? GM_HEX : null)
+  const selected = params.get('h3') ?? (role === 'rwa' ? myHex : null)
   const cell = selected ? CELL_BY_ID.get(selected) : null
   const options: Metric[] = role === 'research' ? ['voi', 'pri', 'dtw', 'decline', 'ci'] : ['pri', 'dtw', 'decline', 'ci']
   const cells = useMemo(() => CELLS.filter((c) => c.pri >= minPri && (conf === 'all' || c.ci_band !== 'Low')), [minPri, conf])
   const filtered = minPri > 0 || conf !== 'all'
   // Residents open on their own hex (zoom 13.5, panel open); other roles open on the city view.
-  const home = CELL_BY_ID.get(GM_HEX)
+  const home = CELL_BY_ID.get(myHex)
   const focus = role === 'rwa' && home ? { lng: home.lng, lat: home.lat, zoom: 13.5 } : undefined
 
   return (

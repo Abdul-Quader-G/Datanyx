@@ -1,4 +1,5 @@
-import { BUNDLES, RESILIENCE, runWhatIf, type WhatIfInput, type WhatIfResult } from '../data/community'
+import { bundlesOf, resilienceOf, runWhatIf, type WhatIfInput, type WhatIfResult } from '../data/community'
+import { apiPost } from './api'
 import type { Borewell } from '../data/types'
 import { inr, shortDate } from './format'
 
@@ -16,7 +17,7 @@ export const MIX_PRESETS: MixPreset[] = [
 ]
 export const NO_CHANGE: WhatIfInput = { stagger: false, demandCut: 0, pits: 0, tankers: false }
 
-export interface AssistantContext { wells: Borewell[]; tankersBooked: boolean }
+export interface AssistantContext { wells: Borewell[]; tankersBooked: boolean; communityId: string }
 export interface Reply {
   text: string
   /** A what-if result to show as a card */
@@ -36,14 +37,15 @@ export function describeMix(x: WhatIfInput) {
   return parts.length ? parts.join(' + ') : 'no changes'
 }
 
-export const runMix = (x: WhatIfInput) => ({ input: x, result: runWhatIf(x) })
+export const runMix = (x: WhatIfInput, communityId?: string) => ({ input: x, result: runWhatIf(x, communityId) })
 
 /** Summary line for a what-if result. */
 export function mixSummary(x: WhatIfInput, r: WhatIfResult) {
+  const well = r.first_failing_well ?? 'the first borewell'
   if (r.days_p50 <= 0) return x.pits > 0 && !x.stagger && x.demandCut === 0
     ? `Recharge pits add no days this summer (they help next monsoon, about ${r.recharge_kl_next_monsoon} kL). Cost ${inr(r.cost_inr)}.`
-    : `That mix doesn't add days before Borewell 2 fails. Cost ${inr(r.cost_inr)}.`
-  return `With ${describeMix(x)}: about ${r.days_p50} extra days before Borewell 2 fails (likely ${r.days_p10}–${r.days_p90}), for ${inr(r.cost_inr)}.`
+    : `That mix doesn't add days before ${well} fails. Cost ${inr(r.cost_inr)}.`
+  return `With ${describeMix(x)}: about ${r.days_p50} extra days before ${well} fails (likely ${r.days_p10}–${r.days_p90}), for ${inr(r.cost_inr)}.`
 }
 
 /**
@@ -53,9 +55,18 @@ export function mixSummary(x: WhatIfInput, r: WhatIfResult) {
  * its answers in the same forecast and what-if outputs used here.
  */
 export async function askAssistant(text: string, ctx: AssistantContext): Promise<Reply> {
-  const q = text.toLowerCase()
+  // 1) The API (live model). 2) If it is not reachable, the same rules over the local copy of the model.
+  const live = await apiPost<{ reply: string; whatif_result: (ApiWhatIf & { community_id: string }) | null }>('/api/assistant', { community_id: ctx.communityId, text })
+  if (live) {
+    const w = live.whatif_result
+    return w ? { text: live.reply, mix: { input: parseMix(text) ?? NO_CHANGE, result: fromApi(w) } } : { text: live.reply }
+  }
+  return localAnswer(text, ctx)
+}
 
-  // Build a mix from keywords (checked first: "how many days if we stagger?" is a what-if)
+/** Keywords -> a what-if mix (same rules as the API). */
+function parseMix(text: string): WhatIfInput | null {
+  const q = text.toLowerCase()
   const x: WhatIfInput = { ...NO_CHANGE }
   let matched = false
   if (/stagger|alternate|different (hours|times)/.test(q)) { x.stagger = true; matched = true }
@@ -66,18 +77,37 @@ export async function askAssistant(text: string, ctx: AssistantContext): Promise
   if (pits) { x.pits = Math.min(12, +pits[1]); matched = true }
   else if (/pit|recharge/.test(q)) { x.pits = 3; matched = true }
   if (/tanker/.test(q)) { x.tankers = true; matched = true }
-  if (matched) {
-    const mix = runMix(x)
+  return matched ? x : null
+}
+
+interface ApiWhatIf { days_p10: number; days_p50: number; days_p90: number; bw2_win_p50: number; bw2_premonsoon: number; dwc_p50: number; net_draw: number; cost_inr: number; recharge_kl_next_monsoon: number; p_gain_14: number; first_failing_well: string; series: WhatIfResult['series'] }
+const fromApi = (w: ApiWhatIf): WhatIfResult => ({ ...w })
+
+/** What-if for a mix: the live API first, the local grid if the API is not reachable. */
+export async function whatIf(x: WhatIfInput, communityId: string): Promise<WhatIfResult> {
+  const live = await apiPost<ApiWhatIf>('/api/whatif', { community_id: communityId, stagger: x.stagger, demand_cut: x.demandCut, pits: x.pits, tanker: x.tankers })
+  return live ? fromApi(live) : runWhatIf(x, communityId)
+}
+
+async function localAnswer(text: string, ctx: AssistantContext): Promise<Reply> {
+  const q = text.toLowerCase()
+
+  // A mix from keywords (checked first: "how many days if we stagger?" is a what-if)
+  const x = parseMix(text)
+  if (x) {
+    const mix = runMix(x, ctx.communityId)
     return { text: mixSummary(x, mix.result), mix }
   }
 
   // Days of water left
   if (/how (many|long)|days (left|of water)|run(s)? (out|dry)|tank/.test(q)) {
-    const d = RESILIENCE.dwc_days
-    const mid = ctx.tankersBooked ? 6.4 : d.p50
+    const res = resilienceOf(ctx.communityId)
+    const d = res.dwc_days
+    const booked = runWhatIf({ stagger: false, demandCut: 0, pits: 0, tankers: true }, ctx.communityId).dwc_p50
+    const mid = ctx.tankersBooked ? booked : d.p50
     return {
-      text: `About ${Math.round(mid)} days of water left (likely ${Math.round(d.p10)}–${Math.round(d.p90 + (ctx.tankersBooked ? 1.2 : 0))}). ` +
-        (ctx.tankersBooked ? 'Your tanker booking is counted.' : `Order tankers by ${shortDate(RESILIENCE.order_by)} so they arrive in time.`),
+      text: `About ${Math.round(mid)} days of water left (likely ${Math.round(d.p10)}–${Math.round(d.p90 + (ctx.tankersBooked ? booked - d.p50 : 0))}). ` +
+        (ctx.tankersBooked ? 'Your tanker booking is counted.' : `Order tankers by ${shortDate(res.order_by)} so they arrive in time.`),
     }
   }
 
@@ -85,14 +115,14 @@ export async function askAssistant(text: string, ctx: AssistantContext): Promise
   if (/which (bore)?well|borewell|weakest|at risk|fail/.test(q)) {
     const w = [...ctx.wells].sort((a, b) => b.p_premonsoon - a.p_premonsoon)[0]
     const win = w.win_p10 == null ? 'beyond the 6-month forecast' : `likely between day ${w.win_p10} and day ${w.win_p90 ?? '182+'} (most likely day ${w.win_p50})`
-    return { text: `${w.name} is most at risk: ${Math.round(w.p_premonsoon * 100)}% chance of failing before the monsoon, ${win}. Staggering it with Borewell 3 is the cheapest fix.` }
+    return { text: `${w.name} is most at risk: ${Math.round(w.p_premonsoon * 100)}% chance of failing before the monsoon, ${win}. Staggering the pumps is the cheapest fix.` }
   }
 
   // Bundle by name
-  const b = BUNDLES.find((bb) => q.includes(bb.title.toLowerCase()) || q.trim() === bb.id.toLowerCase())
+  const b = bundlesOf(ctx.communityId).find((bb) => q.includes(bb.title.toLowerCase()) || q.trim() === bb.id.toLowerCase())
   if (b) {
     const p = MIX_PRESETS.find((m) => m.id === b.id)!
-    const mix = runMix(p.x)
+    const mix = runMix(p.x, ctx.communityId)
     return { text: mixSummary(p.x, mix.result), mix }
   }
 

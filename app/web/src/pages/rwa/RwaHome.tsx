@@ -13,15 +13,14 @@ import GainBars from '../../components/viz/GainBars'
 import ProbabilityRing from '../../components/viz/ProbabilityRing'
 import { RISK_FILL } from '../../components/viz/useOnce'
 import WaterRunway from '../../components/viz/WaterRunway'
-import { CELLS, CELL_BY_ID, DEMO_RUN_ID, GM_HEX } from '../../data/city'
-import { BUNDLES, COMMUNITY, RESILIENCE, buildStorage } from '../../data/community'
+import { CELLS, CELL_BY_ID, DEMO_RUN_ID, MODEL_RUN } from '../../data/city'
+import { COMMUNITIES, ONSET_DAY, buildFanChart, buildStorage, bundlesOf, communityInfo, firstFailingWell, resilienceOf, runWhatIf } from '../../data/community'
 import { DATA_AS_OF } from '../../data/operations'
 import { openAssistant } from '../../lib/assistant'
 import { BRAND_NAME } from '../../lib/brand'
 import { pct, shortDate, timeAgo, windowText } from '../../lib/format'
 import { useT } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
-import { FAN, ONSET } from '../../sim/story'
 
 /*
  * Residents & RWAs home (DESIGN.md §10): one page that answers "How many days of water do we have, and what
@@ -72,28 +71,33 @@ export default function RwaHome() {
   const t = useT()
   const nav = useNavigate()
   const { hash } = useLocation()
-  const { lang, wells, reports, tankersBooked, setTankersBooked } = useStore()
+  const { lang, wells, reports, tankersBooked, setTankersBooked, communityId, setCommunity } = useStore()
+  const COMMUNITY = communityInfo(communityId)
+  const BUNDLES = bundlesOf(communityId)
+  const FAN = buildFanChart(false, communityId).forecast
+  const firstWell = firstFailingWell(communityId)
   const te = lang === 'te' ? 'te' : ''
   const [toast, setToast] = useState<string | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
-  const r = RESILIENCE
-  const now = new Date(Math.max(Date.now(), new Date('2027-03-08T07:30:00+05:30').getTime()))
+  const r = resilienceOf(communityId)
+  const now = new Date(new Date(MODEL_RUN).getTime() + 30 * 60000)
 
   // Days of water cover (booking the tankers moves the median, as before)
-  const mid = tankersBooked ? 6.4 : r.dwc_days.p50
+  const booked = runWhatIf({ stagger: false, demandCut: 0, pits: 0, tankers: true }, communityId).dwc_p50
+  const mid = tankersBooked ? booked : r.dwc_days.p50
   const lo = r.dwc_days.p10
-  const hi = r.dwc_days.p90 + (tankersBooked ? 1.2 : 0)
+  const hi = r.dwc_days.p90 + (tankersBooked ? booked - r.dwc_days.p50 : 0)
 
 
   // Pulse row
   const sortedWells = wells.slice().sort((a, b) => a.name.localeCompare(b.name))
   const safe = wells.filter((w) => riskLevel(w.p_premonsoon) === 'Low').length
   const worst = [...wells].sort((a, b) => b.p_premonsoon - a.p_premonsoon)[0]
-  const monthly = (FAN[30].p50 - FAN[0].p50).toFixed(1) // median fall over the first 30 forecast days
+  const monthly = (FAN[Math.min(30, FAN.length - 1)].p50 - FAN[0].p50).toFixed(1) // median fall over the first 30 forecast days
 
   // Water table by the monsoon (forecast), for the depth gauge
-  const atOnset = FAN[ONSET]
-  const gmCell = CELL_BY_ID.get(GM_HEX)
+  const atOnset = FAN[Math.min(ONSET_DAY, FAN.length - 1)]
+  const gmCell = CELL_BY_ID.get(COMMUNITY.hex)
 
   // Arriving at /rwa#borewells or /rwa#actions (old sub-page links): scroll to that section
   useEffect(() => {
@@ -106,7 +110,18 @@ export default function RwaHome() {
     <div className="space-y-16">
       {/* ============ 1. Status hero: the answer + the 14-day runway ============ */}
       <section aria-labelledby="dwc-title" className="flex min-h-[60vh] flex-col">
-        <p className="hud text-accent">{COMMUNITY.name} · {COMMUNITY.locality}</p>
+        <label className="hud inline-flex items-center gap-2 text-accent">
+          <span className="sr-only">Community</span>
+          <select
+            id="community"
+            value={communityId}
+            onChange={(e) => setCommunity(e.target.value)}
+            className="hud cursor-pointer appearance-none rounded-full border border-line bg-transparent py-1 pl-3 pr-8 text-accent transition-colors duration-150 hover:border-line-strong focus:border-accent/60 focus:outline-none"
+            style={{ backgroundImage: 'linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%)', backgroundPosition: 'right 14px center, right 9px center', backgroundSize: '5px 5px', backgroundRepeat: 'no-repeat' }}
+          >
+            {COMMUNITIES.map((c) => <option key={c.id} value={c.id} className="bg-night-2 text-ink">{c.name} · {c.locality}</option>)}
+          </select>
+        </label>
         <FreshLine
           className="mt-1.5"
           iso={DEMO_RUN_ID}
@@ -121,7 +136,7 @@ export default function RwaHome() {
           <ConfidenceBadge band={r.confidence} />
         </div>
         <p className="mt-4 max-w-[60ch] text-lg leading-relaxed text-slate-2">
-          {pct(r.p_empty.d7)} chance the tank runs dry within a week: you use {r.demand_kl_day} kL a day, borewells and supply bring {+(r.borewell_kl_day + r.municipal_kl_day).toFixed(1)} kL, and Borewell 2 is closest to failing.
+          {pct(r.p_empty.d7)} chance the tank runs dry within a week: you use {r.demand_kl_day} kL a day, borewells and supply bring {+(r.borewell_kl_day + r.municipal_kl_day).toFixed(1)} kL, and {firstWell} is closest to failing.
         </p>
         <div className="mt-6">
           {/* The one primary action on the page */}
@@ -140,7 +155,7 @@ export default function RwaHome() {
 
         <div className="mt-auto pt-10">
           <WaterRunway
-            days={buildStorage(undefined, tankersBooked).slice(0, 14)}
+            days={buildStorage(undefined, tankersBooked, communityId).slice(0, 14)}
             capacity={r.capacity_kl}
             orderBy={r.order_by}
             empty={{ lo, mid, hi }}
@@ -258,7 +273,7 @@ export default function RwaHome() {
 
       {/* ============ 3. What you can do: the top 3 actions ============ */}
       <Reveal>
-        <SectionHead id="actions" eyebrow="Extra days before Borewell 2 fails" title={<span className={te}>{t('whatYouCanDo')}</span>} />
+        <SectionHead id="actions" eyebrow={`Extra days before ${firstWell} fails`} title={<span className={te}>{t('whatYouCanDo')}</span>} />
         <GainBars items={BUNDLES.slice(0, 3).map((b) => ({ id: b.id, title: b.title, detail: b.detail, p10: b.days_p10, p50: b.days_p50, p90: b.days_p90, cost: b.cost_inr, season: b.season }))} />
         <button onClick={openAssistant} className={clsx(LINK, 'mt-5')}>
           Try your own mix <ArrowRight size={16} aria-hidden /> Ask {BRAND_NAME}
@@ -274,16 +289,17 @@ export default function RwaHome() {
         />
         <div className="grid gap-5 lg:grid-cols-2">
           <HexMap
+            key={COMMUNITY.hex}
             cells={CELLS}
             metric="dtw"
-            selected={GM_HEX}
+            selected={COMMUNITY.hex}
             onSelect={(h) => nav(`/map?h3=${h}`)}
             legend={false}
             focus={gmCell ? { lng: gmCell.lng, lat: gmCell.lat, zoom: 13.5 } : undefined}
             className="h-[360px] lg:h-[420px]"
           />
           <Card title="Depth to water" subtitle="Darker band: half of futures · lighter band: 9 in 10 · depth increases downward">
-            <FanChart narrowed={reports.length > 2} height={300} />
+            <FanChart narrowed={reports.length > 2} height={300} communityId={communityId} />
           </Card>
         </div>
       </Reveal>
