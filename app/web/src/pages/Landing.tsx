@@ -364,7 +364,8 @@ function Ring({ value }: { value: number }) {
 }
 
 function ActionList() {
-  const MAX = 30
+  // Scale to the widest range among the actions shown, so bars always fit
+  const MAX = Math.max(10, ...BUNDLES.map((b) => b.days_p90))
   return (
     <figure className="flex h-full flex-col justify-center">
       <figcaption className="hud flex justify-between text-ink-3"><span>Actions · cheapest first</span><span>Days gained</span></figcaption>

@@ -43,6 +43,11 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
   const nH = history.length
   const pad = (arr: (number | null)[]) => [...Array(nH - 1).fill(null), ...arr]
   const f = forecast
+  // Axis from the data (history, 90% band, intakes), rounded out to 5 m; about six date labels whatever the length
+  const vals = [...history.flatMap((h) => [h.p50, h.obs ?? h.p50]), ...f.flatMap((p) => [p.p05, p.p95]), ...intakes.map((i) => i.depth)]
+  const yMin = Math.max(0, Math.floor((Math.min(...vals) - 2) / 5) * 5)
+  const yMax = Math.ceil((Math.max(...vals) + 2) / 5) * 5
+  const every = Math.max(1, Math.ceil(dates.length / 6))
   const option: EChartsOption = {
     animationDuration: 700,
     grid: { left: 52, right: 20, top: 30, bottom: 56 },
@@ -59,8 +64,8 @@ export function FanChart({ narrowed = false, intakes = [] as { label: string; de
         return `<b>${shortDate(p.date)}</b> · forecast<br/>90% range: <b>${p.p05}–${p.p95} m</b><br/>50% range: ${p.p25}–${p.p75} m<br/>Median: ${p.p50} m`
       },
     },
-    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: 30 }, axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false } },
-    yAxis: { type: 'value', inverse: true, min: 20, max: 52, name: 'Metres below ground', nameLocation: 'start', nameGap: 12, nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
+    xAxis: { type: 'category', data: dates, boundaryGap: false, axisLabel: { ...AX, formatter: (v: string) => shortDate(v), interval: every - 1, hideOverlap: true }, axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false } },
+    yAxis: { type: 'value', inverse: true, min: yMin, max: yMax, name: 'Metres below ground', nameLocation: 'start', nameGap: 12, nameTextStyle: { ...AX, align: 'left' }, axisLabel: AX, splitLine: GRID },
     series: [
       { type: 'line', data: pad(f.map((p) => p.p05)), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
       { name: '90% range (P5–P95)', type: 'line', data: pad(f.map((p) => +(p.p95 - p.p05).toFixed(2))), stack: 'b95', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND.f95 }, itemStyle: { color: BAND.f95i }, silent: true },

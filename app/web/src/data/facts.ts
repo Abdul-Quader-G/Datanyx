@@ -1,6 +1,6 @@
 import rainfallJson from '../generated/rainfall.json'
 import { AS_OF } from './city'
-import { HERO_ID, addDays, borewellsOf, bundlesOf, firstFailingWell, getCommunity, runWhatIf } from './community'
+import { HERO_ID, addDays, borewellsOf, buildFanChart, bundlesOf, firstFailingWell, getCommunity, runWhatIf } from './community'
 
 /*
  * Plain-language facts for the story pages (landing, 3D twin, How it works), all derived from the pipeline's
@@ -19,8 +19,8 @@ export const HERO_FACTS = {
   locality: hero.locality,
   residents: hero.residents,
   wellCount: wells.length,
-  /** Median decline of the hex until April, m/month (Model estimate) */
-  declinePerMonth: hero.hex_decline,
+  /** Median fall over the next 30 days, m (Model estimate); the same figure the resident home shows */
+  declinePerMonth: (() => { const f = buildFanChart(false, HERO_ID).forecast; return f[Math.min(30, f.length - 1)].p50 - f[0].p50 })(),
   firstWell: ff.name,
   firstWellShort: ff.name.replace('Borewell ', 'BW'),
   firstWellIntake: ff.intake_m,

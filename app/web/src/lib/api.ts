@@ -9,6 +9,8 @@ import { useEffect, useState } from 'react'
 
 const BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? '' : 'http://localhost:8000')
 const TIMEOUT_MS = 2000
+const RETRY_MS = 30000 // after a failure, use the local model for 30 s before asking the API again
+let lastFail = 0
 
 type Status = 'checking' | 'live' | 'offline'
 let status: Status = 'checking'
@@ -16,15 +18,18 @@ const listeners = new Set<(s: Status) => void>()
 const setStatus = (s: Status) => { if (s !== status) { status = s; listeners.forEach((l) => l(s)) } }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T | null> {
+  if (status === 'offline' && Date.now() - lastFail < RETRY_MS) return null
   const ctrl = new AbortController()
   const t = window.setTimeout(() => ctrl.abort(), TIMEOUT_MS)
   try {
     const res = await fetch(`${BASE}${path}`, { ...init, signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } })
     if (!res.ok) throw new Error(String(res.status))
-    const body = (await res.json()) as T
+    const body = (await res.json()) as T & { api_unreachable?: boolean }
+    if (body && body.api_unreachable) throw new Error('unreachable') // dev proxy: backend not running
     setStatus('live')
     return body
   } catch {
+    lastFail = Date.now()
     setStatus('offline')
     return null
   } finally {

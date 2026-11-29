@@ -130,8 +130,7 @@ function Notifications({ role }: { role: Role }) {
 }
 
 /** Which model answers interactive questions: the live API, or the app's built-in copy of the same results. */
-function ModelStatus() {
-  const s = useApiStatus()
+function ModelStatus({ s }: { s: ReturnType<typeof useApiStatus> }) {
   return (
     <p className="hud mt-2 flex items-center gap-2 text-[11px] text-ink-3" title={s === 'live' ? 'Interactive answers come from the JalRakShak API' : 'The API is not reachable; answers come from the built-in copy of the latest model run'}>
       <span className={s === 'live' ? 'h-1.5 w-1.5 rounded-full bg-aqua' : 'h-1.5 w-1.5 rounded-full bg-ink-3'} aria-hidden />
@@ -151,6 +150,7 @@ function ProfileMenu({ role }: { role: Role }) {
   const [open, setOpen] = useState(false)
   const ref = useOutside<HTMLDivElement>(open, () => setOpen(false))
   const signOut = useSignOut()
+  const api = useApiStatus() // pings /api/health once when the workspace opens
   const initials = meta.person.split(' ').map((w) => w[0]).join('').slice(0, 2)
   return (
     <div ref={ref} className="relative">
@@ -164,7 +164,7 @@ function ProfileMenu({ role }: { role: Role }) {
             {/* Role-colour dot: the workspace hue, next to the account name */}
             <p className="mt-0.5 flex items-center gap-2 text-sm text-ink-2"><span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />{meta.account}</p>
             <p className="hud mt-1.5 text-ink-3">{meta.label}</p>
-            <ModelStatus />
+            <ModelStatus s={api} />
           </div>
           <Link to="/login" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-white/[0.04] hover:text-ink"><Repeat size={16} strokeWidth={1.75} /> Switch role</Link>
           <button onClick={signOut} className="flex w-full items-center gap-3 border-t border-line px-4 py-2.5 text-sm text-ink-2 transition-colors duration-150 hover:bg-white/[0.04] hover:text-ink"><LogOut size={16} strokeWidth={1.75} /> Sign out</button>

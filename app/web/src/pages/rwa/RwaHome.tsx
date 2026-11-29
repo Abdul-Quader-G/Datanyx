@@ -274,7 +274,7 @@ export default function RwaHome() {
       {/* ============ 3. What you can do: the top 3 actions ============ */}
       <Reveal>
         <SectionHead id="actions" eyebrow={`Extra days before ${firstWell} fails`} title={<span className={te}>{t('whatYouCanDo')}</span>} />
-        <GainBars items={BUNDLES.slice(0, 3).map((b) => ({ id: b.id, title: b.title, detail: b.detail, p10: b.days_p10, p50: b.days_p50, p90: b.days_p90, cost: b.cost_inr, season: b.season }))} />
+        <GainBars items={BUNDLES.slice(0, 3).map((b) => ({ id: b.id, title: b.title, detail: b.detail, p10: b.days_p10, p50: b.days_p50, p90: b.days_p90, cost: b.cost_inr, season: b.season }))} max={Math.max(30, Math.ceil(Math.max(...BUNDLES.slice(0, 3).map((b) => b.days_p90)) / 10) * 10)} />
         <button onClick={openAssistant} className={clsx(LINK, 'mt-5')}>
           Try your own mix <ArrowRight size={16} aria-hidden /> Ask {BRAND_NAME}
         </button>

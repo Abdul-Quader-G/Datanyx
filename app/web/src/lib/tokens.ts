@@ -14,6 +14,7 @@ export const STORY = {
   aqua: '#3FD6CB',
   aquaDeep: '#147C86',
   critDark: '#FF4D3D',
+  sky: '#3B82F6',
 } as const
 
 /** cubic-bezier(0.23, 1, 0.32, 1): entrances and UI feedback. */

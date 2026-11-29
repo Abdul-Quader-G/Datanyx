@@ -1,22 +1,22 @@
 import { ArrowDown, ArrowLeft, CloudRain, Cpu, Database, Hexagon, LayoutDashboard, RotateCcw, Users, Waves } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../components/BrandMark'
-import { AS_OF, META } from '../data/city'
+import { AS_OF, CELLS, META } from '../data/city'
 import { BRAND_NAME } from '../lib/brand'
 import { shortDate } from '../lib/format'
 import { SectionTitle } from '../components/ui'
 
 const LAYERS = [
-  { icon: Waves, title: 'Sources', body: 'Monitoring wells and recorders, rainfall history and forecasts, borewell records, tanker bookings, community logs and sensor kits.', chips: ['CGWB / India-WRIS', 'CHIRPS · IMD', 'Open-Meteo', 'HMWSSB tankers', 'RWA logs'] },
-  { icon: Database, title: 'Quality control and storage', body: 'Every reading is checked for range, spikes, flatlines and pumping versus rest level, given an error estimate, and stored once. Gaps are never filled in.', chips: ['11 QC checks', 'Error per source', 'No imputation'] },
-  { icon: Cpu, title: 'Twin core', body: 'A daily water balance on about 900 hexagons, run 100 times with different aquifer properties, rainfall and monsoon dates. Each morning new observations correct it.', chips: ['Hex water balance', '100-member ensemble', 'Ensemble Kalman filter', 'Failure engine', 'Scenario engine'] },
+  { icon: Waves, title: 'Sources', body: 'Real CGWB groundwater telemetry (DWLR) and manual wells, IMD district rainfall and the Groundwater Year Book. Communities, borewells, tanker bookings and population are simulated and labelled.', chips: ['CGWB DWLR telemetry', 'CGWB manual wells', 'IMD rainfall 2026', 'Year Book 2024–25'] },
+  { icon: Database, title: 'Quality control', body: `Readings outside a plausible range are dropped and the rest averaged to months (${META.qc.pass_pct}% pass). Manual wells and telemetry are not mixed: nearby pairs differ by several metres. Gaps are never filled in.`, chips: ['Range checks', 'Monthly means', 'No imputation'] },
+  { icon: Cpu, title: 'Models', body: `Each station gets a seasonal profile, a robust trend and noise; the monsoon is scaled by how much rain fell. ${META.n_members} possible futures per station are interpolated to ${CELLS.length.toLocaleString('en-IN')} hexes. A machine-learning model and simple baselines are scored on held-out months, and borewell failure follows from depth plus pumping drawdown.`, chips: ['Seasonal-trend ensemble', 'Gradient-boosted quantiles', 'KMeans clusters', 'Failure physics', 'Backtest'] },
   { icon: LayoutDashboard, title: 'Role views and alerts', body: 'One website, three roles. Each opens on the decision it has to make, with a range and confidence on every number.', chips: ['Residents & RWAs', 'Water Board', 'Urban Planners'] },
 ]
 
 const TERMS = [
-  { t: 'Days of water cover', d: 'Water in your tanks divided by the expected daily shortfall (what you use minus what borewells and municipal supply give), from 2,000 simulated futures.' },
+  { t: 'Days of water cover', d: 'Water in your tanks divided by the expected daily shortfall (what you use minus what borewells and municipal supply give), across the model’s possible futures.' },
   { t: 'Order-by date', d: 'The last day you can book a tanker and still be 95% sure the tank does not run dry while you wait for delivery.' },
-  { t: 'Borewell failure window', d: 'The range of days in which water above the pump drops below 3 m, counting drawdown from your own and nearby pumps.' },
+  { t: 'Borewell failure window', d: 'The range of days in which the water, pulled down by your own and nearby pumps, reaches within 1 m of the pump intake.' },
   { t: 'Confidence (High / Medium / Low)', d: 'How much nearby, recent data supports a number. Shown as a meter, a pattern and a word. Low means "read it as a range".' },
   { t: 'Action Priority Index', d: 'A 0–100 score for the Water Board: hazard, people exposed, urgency, ability to cope, and how much can be done per rupee. Ranked with a range.' },
   { t: 'Season of benefit', d: 'Every action is tagged Immediate, Next rain event or Next monsoon, so recharge pits are never presented as a summer fix.' },
@@ -28,14 +28,14 @@ export default function HowItWorks({ standalone = false }: { standalone?: boolea
       <p className="eyebrow">How it works</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate sm:text-4xl">From sparse wells to a dated warning for one housing society</h1>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-slate-2">
-        State monitoring reports district averages once a month, but borewells fail one apartment complex at a time. {BRAND_NAME} combines the few official wells with community logs and tanker records in one model, so every neighbourhood gets a forecast, a failure window and costed actions, with honest uncertainty.
+        State monitoring reports district averages once a month, but borewells fail one apartment complex at a time. {BRAND_NAME} turns the official telemetry wells and this year's rainfall into one model, so every neighbourhood gets a forecast, a failure window and costed actions, with honest uncertainty.
       </p>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">
         {[
-          { icon: Hexagon, k: '≈ 900 hexagons', v: 'each about 0.74 km², across GHMC' },
-          { icon: CloudRain, k: '100 futures', v: 'rainfall, monsoon onset and aquifer properties vary' },
-          { icon: RotateCcw, k: 'Every morning', v: 'new data corrects the model before 07:30' },
+          { icon: Hexagon, k: `${CELLS.length.toLocaleString('en-IN')} hexagons`, v: 'each about 0.74 km², across the core city' },
+          { icon: CloudRain, k: `${META.n_members} futures`, v: 'trend, seasonal shape, rain and year-to-year swings vary' },
+          { icon: RotateCcw, k: `${META.n_stations} stations`, v: `real telemetry, ${META.dwlr_months[0]} to ${META.dwlr_months[1]}` },
         ].map((x) => (
           <div key={x.k} className="rounded-card border border-line bg-surface p-5 shadow-card">
             <x.icon size={20} className="text-emerald" />

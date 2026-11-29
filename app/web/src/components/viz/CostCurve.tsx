@@ -1,28 +1,16 @@
 import type { EChartsOption } from 'echarts'
 import ReactECharts from 'echarts-for-react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import type { CurvePoint } from '../../lib/procurement'
 import { rupees } from '../../lib/procurement'
 import { STORY } from '../../lib/tokens'
 
-/** The workspace accent (sky for the Water Board) as an ECharts colour, read from the `--accent` variable. */
-function useAccent(ref: React.RefObject<HTMLElement>) {
-  const [c, setC] = useState<string>(STORY.aqua)
-  useLayoutEffect(() => {
-    if (!ref.current) return
-    const v = getComputedStyle(ref.current).getPropertyValue('--accent').trim()
-    if (v) setC(`rgb(${v.split(/\s+/).join(',')})`)
-  }, [ref])
-  return c
-}
-
 /**
- * Total expected cost by fleet size: contract cost (accent) stacked with expected emergency cost (ember).
+ * Total expected cost by fleet size: contract cost (sky) stacked with expected emergency cost (ember).
  * Vertical markers at the recommended and the current fleet; the minimum is labelled "Sweet spot".
  */
 export default function CostCurve({ curve, recommended, current, sweetSpot, height = 340 }: { curve: CurvePoint[]; recommended: number; current: number; sweetSpot: CurvePoint; height?: number }) {
-  const box = useRef<HTMLDivElement>(null)
-  const accent = useAccent(box)
+  const accent = STORY.sky
   const option = useMemo<EChartsOption>(() => {
     const ax = { color: STORY.ink3, fontFamily: '"JetBrains Mono", monospace', fontSize: 11 }
     const xs = curve.map((p) => Math.round(p.tankers))
@@ -65,5 +53,5 @@ export default function CostCurve({ curve, recommended, current, sweetSpot, heig
       ],
     }
   }, [curve, recommended, current, sweetSpot, accent])
-  return <div ref={box}><ReactECharts option={option} style={{ height }} notMerge opts={{ renderer: 'svg' }} /></div>
+  return <div><ReactECharts option={option} style={{ height }} notMerge opts={{ renderer: 'svg' }} /></div>
 }

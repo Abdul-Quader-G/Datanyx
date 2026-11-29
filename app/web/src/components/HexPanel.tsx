@@ -47,7 +47,7 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
           </div>
           <p className="mt-1 text-sm text-muted">P5–P95 range</p>
           <p className="num text-2xl font-semibold text-slate">{cell.dtw_p05}–{cell.dtw_p95} m <span className="text-md font-normal text-muted">median {cell.dtw_p50} m</span></p>
-          <div className="mt-3"><RangeBar lo={cell.dtw_p05} mid={cell.dtw_p50} hi={cell.dtw_p95} max={60} unit=" m" /></div>
+          <div className="mt-3"><RangeBar lo={cell.dtw_p05} mid={cell.dtw_p50} hi={cell.dtw_p95} max={100} unit=" m" /></div>
         </section>
 
         <section className="grid grid-cols-2 gap-4">

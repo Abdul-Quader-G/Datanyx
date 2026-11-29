@@ -305,8 +305,39 @@ export function weekSummary(a: Assumptions = ASSUMPTIONS, forecasts: DivisionFor
   }
 }
 
+/* ---------- division shortfall and reactive vs planned (Water Board pages) ---------- */
+
+/** Expected bookings above capacity over the next `nDays` (E[(D − capacity)+] summed per day). Default: 72 h. */
+export function expectedShortfall(d: DivisionForecast, nDays = 3, capacity = d.capacity) {
+  return days(d, nDays).reduce((s, x) => s + expectedShort(x.mu, x.sigma, capacity), 0)
+}
+
+export interface BeforeAfter { reactive: number; planned: number }
+/**
+ * Reactive (today's fleet, every booking above it hired at the emergency rate) vs planned (the recommended
+ * contract, with only the residual shortfall hired) over the plan's horizon. Needs a plan computed locally
+ * (per-division reactive figures).
+ */
+export function reactiveVsPlanned(plan: Plan, a: Assumptions = ASSUMPTIONS) {
+  const reactiveUnmet = plan.divisions.reduce((s, d) => s + d.reactive.unmet, 0)
+  const plannedUnmet = plan.total.expectedUnmetTrips
+  return {
+    emergencySpend: { reactive: reactiveUnmet * a.emergencyHireCostPerTrip, planned: plan.total.emergencyCost } as BeforeAfter,
+    bookingsLost: { reactive: reactiveUnmet, planned: plannedUnmet } as BeforeAfter,
+    backlogHours: { reactive: reactiveUnmet * a.backlogHoursPerUnfilledTrip, planned: plannedUnmet * a.backlogHoursPerUnfilledTrip } as BeforeAfter,
+  }
+}
+
 /* ---------- money formatting (Indian units) ---------- */
 /** ₹ in lakh / crore with one decimal: ₹8.4 crore, ₹3.2 lakh, ₹42,000. */
+/** ₹ split for display: { value: 9.2, unit: 'lakh' }. */
+export function rupeeParts(n: number): { value: number; unit: 'crore' | 'lakh' | '' } {
+  const v = Math.round(n)
+  if (Math.abs(v) >= 1e7) return { value: +(v / 1e7).toFixed(1), unit: 'crore' }
+  if (Math.abs(v) >= 1e5) return { value: +(v / 1e5).toFixed(1), unit: 'lakh' }
+  return { value: v, unit: '' }
+}
+
 export function rupees(n: number) {
   const v = Math.round(n)
   if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(1)} crore`

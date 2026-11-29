@@ -7,8 +7,15 @@ import { Button, EmptyState, PageHeader, Segmented, Switch } from '../components
 import { CELLS, CELL_BY_ID, DEMO_RUN_ID } from '../data/city'
 import { communityInfo } from '../data/community'
 import { useStore, type Area } from '../lib/store'
+import BoardMap from './board/BoardMap'
 
+/** The Water Board sees division-level tanker shortfall; residents and planners see the groundwater hexes. */
 export default function MapPage() {
+  const { role } = useStore()
+  return role === 'board' ? <BoardMap /> : <GroundwaterMap />
+}
+
+function GroundwaterMap() {
   const { role, area, setArea, communityId } = useStore()
   const myHex = communityInfo(communityId).hex
   const [params, setParams] = useSearchParams()

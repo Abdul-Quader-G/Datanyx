@@ -78,7 +78,7 @@ export default function ResearchInsights() {
                 <div key={k} className="rounded-ctl bg-canvas px-2 py-3"><dt className="text-[13px] text-muted">{k}</dt><dd className="num mt-1 text-xl font-semibold text-slate">{signed(v)} m</dd></div>
               ))}
             </dl>
-            <Explain className="mt-3">Half of the stations changed by less than {Math.abs(spread.p50).toFixed(1)} m, but the extremes differ by {(spread.p90 - spread.p10).toFixed(0)} m. One city-wide number would hide that.</Explain>
+            <Explain className="mt-3">The typical station moved {Math.abs(spread.p50).toFixed(1)} m {spread.p50 > 0 ? 'deeper' : 'shallower'}, but the middle 80% of stations span {(spread.p90 - spread.p10).toFixed(1)} m, from {signed(spread.p10)} to {signed(spread.p90)} m. One city-wide number would hide that.</Explain>
           </Card>
           <Card title="Deepening fastest" subtitle="Top 5 stations, 2025 vs 2024" bodyClass="!px-0 !pb-2">
             <table className="w-full">
@@ -117,7 +117,7 @@ export default function ResearchInsights() {
           {(Object.keys(quads) as Quadrant[]).map((q) => (
             <div key={q} className="rounded-card border border-line bg-surface p-4 shadow-card">
               <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: qcol[q] }} aria-hidden /><p className="font-semibold text-slate">{q}</p></div>
-              <p className="num mt-1 text-2xl font-semibold text-slate">{quads[q].hexes} <span className="text-sm font-normal text-muted">hexes · ≈ {Math.round(quads[q].people / 1000).toLocaleString('en-IN')}k people (simulated)</span></p>
+              <p className="num mt-1 text-2xl font-semibold text-slate">{quads[q].hexes} <span className="text-sm font-normal text-muted">hexes · ≈ {(quads[q].people / 1e5).toFixed(1)} lakh people (simulated)</span></p>
               <p className="mt-1 text-sm text-slate-2">{QUAD_TEXT[q]}</p>
             </div>
           ))}

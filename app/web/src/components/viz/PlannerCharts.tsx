@@ -42,7 +42,7 @@ export function RainBars({ months, height = 300 }: { months: RainMonth[]; height
       series: [
         { name: 'Normal', type: 'bar', barGap: '-100%', barWidth: '62%', data: cats.map((k) => row(k)?.normal_mm ?? 0), itemStyle: { color: 'transparent', borderColor: C.muted, borderType: 'dashed', borderWidth: 1, borderRadius: [3, 3, 0, 0] }, z: 1 },
         {
-          name: 'Actual', type: 'bar', barWidth: '62%', z: 2,
+          name: 'Actual', type: 'bar', barWidth: '62%', z: 2, itemStyle: { color: C.forest },
           data: cats.map((k) => { const r = row(k); return { value: r?.actual_mm ?? 0, itemStyle: { color: C.forest, borderRadius: [3, 3, 0, 0], ...(r?.partial_month ? hatch : {}) } } }),
         },
       ],
@@ -57,7 +57,9 @@ export function StationMap({ stations, colorBy, clusters, height = 360 }: { stat
   const palette = [C.forest, C.amber, C.coral, C.sage, C.teal]
   const option = useMemo<EChartsOption>(() => {
     const pts = stations.filter((s) => (colorBy === 'change' ? s.yoy_change_m != null : s.cluster != null))
-    const ext = Math.max(...pts.map((s) => Math.abs(s.yoy_change_m ?? 0)), 1)
+    // Colour scale spans the 10th–90th percentile of |change| so a few extreme stations don't wash everything out
+    const abs = pts.map((s) => Math.abs(s.yoy_change_m ?? 0)).sort((a, b) => a - b)
+    const ext = Math.max(1, Math.round(abs[Math.floor(abs.length * 0.9)] ?? 1))
     const lims = (k: 'lat' | 'lng') => { const v = stations.map((s) => s[k]); return [Math.min(...v) - 0.02, Math.max(...v) + 0.02] }
     const [x0, x1] = lims('lng'), [y0, y1] = lims('lat')
     const tip = (s: Station) => `<b>${s.name}</b><br/>${s.yoy_change_m != null ? `${s.yoy_change_m > 0 ? '+' : ''}${s.yoy_change_m.toFixed(1)} m vs a year earlier<br/>` : ''}median depth ${s.median_depth_m.toFixed(1)} m${s.cluster != null ? `<br/>${clusters[s.cluster]?.name ?? ''}` : ''}`
@@ -72,7 +74,7 @@ export function StationMap({ stations, colorBy, clusters, height = 360 }: { stat
       legend: colorBy === 'cluster' ? { top: 0, left: 0, textStyle: AX, itemWidth: 10, itemHeight: 10 } : undefined,
       visualMap: colorBy === 'change' ? {
         type: 'continuous', dimension: 2, min: -ext, max: ext, right: 0, top: 'middle', itemHeight: 180, itemWidth: 10, calculable: false,
-        text: ['deeper', 'shallower'], textStyle: AX, inRange: { color: [C.forest, C.sage, C.amber, C.coral] },
+        text: [`≥ +${ext} m deeper`, `≤ −${ext} m shallower`], textStyle: AX, inRange: { color: [C.forest, C.sage, C.coral] },
       } : undefined,
       xAxis: { type: 'value', min: x0, max: x1, name: 'Longitude', nameLocation: 'middle', nameGap: 24, nameTextStyle: AX, axisLabel: { ...AX, formatter: (v: number) => v.toFixed(2) }, splitLine: GRID },
       yAxis: { type: 'value', min: y0, max: y1, name: 'Latitude', nameLocation: 'middle', nameGap: 44, nameTextStyle: AX, axisLabel: { ...AX, formatter: (v: number) => v.toFixed(2) }, splitLine: GRID },

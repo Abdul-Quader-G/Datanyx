@@ -23,7 +23,7 @@ export const METRICS: Record<Metric, { label: string; short: string; unit: strin
 const fallbackStyle = (dark: boolean): StyleSpecification => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': dark ? STORY.night : '#EEF2EE' } }] })
 
 // Free basemaps, no key: OpenFreeMap Positron on light, CARTO Dark Matter on dark.
-async function loadStyle(dark: boolean): Promise<StyleSpecification | string> {
+export async function loadStyle(dark: boolean): Promise<StyleSpecification | string> {
   const url = dark ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json' : 'https://tiles.openfreemap.org/styles/positron'
   try {
     const ctrl = new AbortController()

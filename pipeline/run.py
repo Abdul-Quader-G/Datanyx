@@ -15,6 +15,9 @@ from pipeline import backtest, clusters, hex_build, ml_forecast as ML, procureme
 from pipeline.report import write_results  # noqa: E402
 
 T0 = time.time()
+# Windows consoles may use a legacy code page; never let a log line (e.g. the rupee sign) crash the run.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 def log(msg):

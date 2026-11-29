@@ -88,6 +88,14 @@ export default function Simulation() {
     ...WELL_MARKERS.map((w) => ({ day: Math.max(0, Math.min(HORIZON, (w.day ?? HORIZON) + (stagger && w.first ? F.staggerGain.p50 : 0))), label: `${w.short} median failure` })),
     { day: ONSET, label: 'Monsoon' },
   ].sort((a, b) => a.day - b.day)
+  // Two label rows: a marker closer than 14% of the timeline to the previous one on its row drops to the next row
+  const lastOnRow = [-Infinity, -Infinity]
+  const placed = markers.map((m) => {
+    const row = m.day - lastOnRow[0] >= HORIZON * 0.14 ? 0 : 1
+    lastOnRow[row] = m.day
+    const x = m.day / HORIZON
+    return { ...m, row, align: x < 0.06 ? 'start' : x > 0.9 ? 'end' : 'center' }
+  })
 
   return (
     <div>
@@ -155,12 +163,12 @@ export default function Simulation() {
               ))}
             </ul>
           </div>
-          <div className="relative mt-2 pb-9">
+          <div className="relative mt-2 pb-14">
             <label htmlFor="sim-day" className="sr-only">Forecast day</label>
             <input id="sim-day" type="range" min={0} max={HORIZON} step={1} value={d} onChange={(e) => { setPlaying(false); setDay(+e.target.value) }} className="w-full" />
-            {markers.map((m) => (
-              <button key={m.label} onClick={() => { setPlaying(false); setDay(m.day) }} className={clsx('group absolute top-7', m.day / HORIZON < 0.06 ? 'text-left' : '-translate-x-1/2 text-center')} style={{ left: `${(m.day / HORIZON) * 100}%` }} title={`Jump to day ${m.day}: ${m.label}`}>
-                <span className={clsx('block h-2.5 w-px bg-line-strong transition-colors duration-150 group-hover:bg-accent', m.day / HORIZON >= 0.06 && 'mx-auto')} />
+            {placed.map((m) => (
+              <button key={m.label} onClick={() => { setPlaying(false); setDay(m.day) }} className={clsx('group absolute top-7', m.align === 'start' ? 'text-left' : m.align === 'end' ? '-translate-x-full text-right' : '-translate-x-1/2 text-center')} style={{ left: `${(m.day / HORIZON) * 100}%` }} title={`Jump to day ${m.day}: ${m.label}`}>
+                <span className={clsx('block w-px bg-line-strong transition-colors duration-150 group-hover:bg-accent', m.row ? 'h-[26px]' : 'h-2.5', m.align === 'center' && 'mx-auto', m.align === 'end' && 'ml-auto')} />
                 <span className="hud mt-0.5 hidden whitespace-nowrap text-[10px] text-muted transition-colors duration-150 group-hover:text-slate sm:block">{m.label} · {m.day}</span>
                 <span className="hud mt-0.5 block text-[10px] text-muted sm:hidden">{m.day}</span>
               </button>
