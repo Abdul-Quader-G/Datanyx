@@ -18,7 +18,7 @@ import { COMMUNITIES, ONSET_DAY, buildFanChart, buildStorage, bundlesOf, communi
 import { DATA_AS_OF } from '../../data/operations'
 import { openAssistant } from '../../lib/assistant'
 import { BRAND_NAME } from '../../lib/brand'
-import { pct, shortDate, timeAgo, windowText } from '../../lib/format'
+import { chanceOf, formatProb, shortDate, timeAgo, windowText } from '../../lib/format'
 import { useT } from '../../lib/i18n'
 import { useStore } from '../../lib/store'
 
@@ -108,6 +108,21 @@ export default function RwaHome() {
 
   return (
     <div className="space-y-16">
+      {/* ============ 0. The neighbourhood map comes first ============ */}
+      <section aria-label="Your neighbourhood on the groundwater map">
+        <HexMap
+          key={COMMUNITY.hex}
+          cells={CELLS}
+          metric="dtw"
+          selected={COMMUNITY.hex}
+          onSelect={(h) => nav(`/map?h3=${h}`)}
+          legend={false}
+          fresh={false}
+          focus={gmCell ? { lng: gmCell.lng, lat: gmCell.lat, zoom: 13.5 } : undefined}
+          className="h-[44vh] min-h-[300px] rounded-[20px] border border-line"
+        />
+      </section>
+
       {/* ============ 1. Status hero: the answer + the 14-day runway ============ */}
       <section aria-labelledby="dwc-title" className="flex min-h-[60vh] flex-col">
         <label className="hud inline-flex items-center gap-2 text-accent">
@@ -136,7 +151,7 @@ export default function RwaHome() {
           <ConfidenceBadge band={r.confidence} />
         </div>
         <p className="mt-4 max-w-[60ch] text-lg leading-relaxed text-slate-2">
-          {pct(r.p_empty.d7)} chance the tank runs dry within a week: you use {r.demand_kl_day} kL a day, borewells and supply bring {+(r.borewell_kl_day + r.municipal_kl_day).toFixed(1)} kL, and {firstWell} is closest to failing.
+          {chanceOf(r.p_empty.d7)} the tank runs dry within a week: you use {r.demand_kl_day} kL a day, borewells and supply bring {+(r.borewell_kl_day + r.municipal_kl_day).toFixed(1)} kL, and {firstWell} is closest to failing.
         </p>
         <div className="mt-6">
           {/* The one primary action on the page */}
@@ -178,7 +193,7 @@ export default function RwaHome() {
           <ProbabilityRing p={worst.p_premonsoon} size={52} showLevel={false} />
           <span className="min-w-0">
             <span className="block font-display text-lg font-bold leading-6 text-slate">{worst.name}</span>
-            <span className="block text-sm text-muted">highest risk · {Math.round(worst.p_premonsoon * 100)}% before monsoon</span>
+            <span className="block text-sm text-muted">highest risk · {formatProb(worst.p_premonsoon).endsWith('%') ? `${formatProb(worst.p_premonsoon)} before monsoon` : `${formatProb(worst.p_premonsoon).toLowerCase()} to fail before monsoon`}</span>
           </span>
         </div>
         <div className="glass-top flex items-center gap-4 rounded-[20px] border border-line bg-surface p-5">
@@ -231,10 +246,10 @@ export default function RwaHome() {
                           <p className="hud text-muted">Failure probability by horizon</p>
                           <ul className="mt-3 space-y-2.5">
                             {([['30 days', w.p30], ['60 days', w.p60], ['90 days', w.p90]] as const).map(([k, p]) => (
-                              <li key={k} className="grid grid-cols-[64px_1fr_40px] items-center gap-3 text-sm">
+                              <li key={k} className="grid grid-cols-[64px_1fr_64px] items-center gap-3 text-sm">
                                 <span className="text-slate-2">{k}</span>
-                                <span className="h-2 rounded-full bg-soft"><span className="block h-2 rounded-full bg-risk-high/70" style={{ width: pct(p) }} /></span>
-                                <span className="num text-right text-slate">{pct(p)}</span>
+                                <span className="h-2 rounded-full bg-soft"><span className="block h-2 rounded-full bg-risk-high/70" style={{ width: `${Math.round(p * 100)}%` }} /></span>
+                                <span className="num text-right text-[13px] leading-tight text-slate">{formatProb(p)}</span>
                               </li>
                             ))}
                           </ul>
@@ -287,17 +302,7 @@ export default function RwaHome() {
           title={<span className={te}>{t('yourGroundwater')}</span>}
           action={<Link to="/map" className={LINK}>Open full map <ArrowRight size={16} /></Link>}
         />
-        <div className="grid gap-5 lg:grid-cols-2">
-          <HexMap
-            key={COMMUNITY.hex}
-            cells={CELLS}
-            metric="dtw"
-            selected={COMMUNITY.hex}
-            onSelect={(h) => nav(`/map?h3=${h}`)}
-            legend={false}
-            focus={gmCell ? { lng: gmCell.lng, lat: gmCell.lat, zoom: 13.5 } : undefined}
-            className="h-[360px] lg:h-[420px]"
-          />
+        <div>
           <Card title="Depth to water" subtitle="Darker band: half of futures · lighter band: 9 in 10 · depth increases downward">
             <FanChart narrowed={reports.length > 2} height={300} communityId={communityId} />
           </Card>

@@ -1,5 +1,6 @@
 import { bundlesOf, resilienceOf, runWhatIf, type WhatIfInput, type WhatIfResult } from '../data/community'
 import { apiPost } from './api'
+import { formatProb, proseProbabilities } from './format'
 import type { Borewell } from '../data/types'
 import { inr, shortDate } from './format'
 
@@ -59,7 +60,9 @@ export async function askAssistant(text: string, ctx: AssistantContext): Promise
   const live = await apiPost<{ reply: string; whatif_result: (ApiWhatIf & { community_id: string }) | null }>('/api/assistant', { community_id: ctx.communityId, text })
   if (live) {
     const w = live.whatif_result
-    return w ? { text: live.reply, mix: { input: parseMix(text) ?? NO_CHANGE, result: fromApi(w) } } : { text: live.reply }
+    // The API writes its own sentences; show extreme probabilities as words, like everywhere else
+    const reply = proseProbabilities(live.reply)
+    return w ? { text: reply, mix: { input: parseMix(text) ?? NO_CHANGE, result: fromApi(w) } } : { text: reply }
   }
   return localAnswer(text, ctx)
 }
@@ -115,7 +118,7 @@ async function localAnswer(text: string, ctx: AssistantContext): Promise<Reply> 
   if (/which (bore)?well|borewell|weakest|at risk|fail/.test(q)) {
     const w = [...ctx.wells].sort((a, b) => b.p_premonsoon - a.p_premonsoon)[0]
     const win = w.win_p10 == null ? 'beyond the 6-month forecast' : `likely between day ${w.win_p10} and day ${w.win_p90 ?? '182+'} (most likely day ${w.win_p50})`
-    return { text: `${w.name} is most at risk: ${Math.round(w.p_premonsoon * 100)}% chance of failing before the monsoon, ${win}. Staggering the pumps is the cheapest fix.` }
+    return { text: `${w.name} is most at risk: ${formatProb(w.p_premonsoon).endsWith('%') ? `${formatProb(w.p_premonsoon)} chance of failing` : formatProb(w.p_premonsoon) === 'Almost certain' ? 'almost certain to fail' : 'very unlikely to fail'} before the monsoon, ${win}. Staggering the pumps is the cheapest fix.` }
   }
 
   // Bundle by name

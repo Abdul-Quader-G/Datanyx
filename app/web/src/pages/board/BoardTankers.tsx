@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { DemandChart } from '../../components/charts'
 import { Badge, Card, Kpi, Segmented } from '../../components/ui'
 import { DIVISION_FORECASTS } from '../../data/operations'
-import { pct } from '../../lib/format'
+import { formatProb, formatShare } from '../../lib/format'
 
 /** Division-level tanker intelligence (KPIs, per-division chart, division list), shown inside Command → Details. */
 export default function TankerDetails() {
@@ -19,7 +19,7 @@ export default function TankerDetails() {
     <div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={BarChart3} label="Bookings expected today" value={today} context="Median forecast across all 10 divisions" />
-        <Kpi icon={TrendingUp} label="From west Hyderabad" value={Math.round((west / today) * 100)} unit="%" context="4 western divisions" />
+        <Kpi icon={TrendingUp} label="From west Hyderabad" value={formatShare(west / today)} context="4 western divisions" />
         <Kpi icon={AlertTriangle} tone="alert" label="Divisions short in 72 h" value={gaps.length} context={gaps.map((g) => g.division).join(', ')} />
         <Kpi icon={Gauge} label="Demand anomalies" value={DIVISION_FORECASTS.filter((x) => x.anomaly).length} context="Unusual surge on 3 of the last 5 days" />
       </div>
@@ -36,7 +36,7 @@ export default function TankerDetails() {
           <DemandChart d={d} horizon={+horizon} />
           <div className="mt-4 grid grid-cols-3 gap-4 border-t border-line pt-4">
             <div><p className="text-sm text-muted">Shortfall next 72 h</p><p className={clsx('num text-xl font-semibold', d.gap_72h > 0 ? 'text-risk-high' : 'text-risk-low')}>{d.gap_72h > 0 ? `${d.gap_72h} bookings` : 'None'}</p></div>
-            <div><p className="text-sm text-muted">Probability of a gap</p><p className="num text-xl font-semibold text-slate">{pct(d.p_gap)}</p></div>
+            <div><p className="text-sm text-muted">Probability of a gap</p><p className="num text-xl font-semibold text-slate">{formatProb(d.p_gap)}</p></div>
             <div><p className="text-sm text-muted">Authorised price, 10 kL</p><p className="num text-xl font-semibold text-slate">₹{d.price_band.kl10[0]}–{d.price_band.kl10[1]}</p></div>
           </div>
         </Card>

@@ -15,7 +15,7 @@ const LAYERS = [
 
 const TERMS = [
   { t: 'Days of water cover', d: 'Water in your tanks divided by the expected daily shortfall (what you use minus what borewells and municipal supply give), across the model’s possible futures.' },
-  { t: 'Order-by date', d: 'The last day you can book a tanker and still be 95% sure the tank does not run dry while you wait for delivery.' },
+  { t: 'Order-by date', d: 'The last day you can book a tanker and still be confident (19 times in 20) that the tank does not run dry while you wait for delivery.' },
   { t: 'Borewell failure window', d: 'The range of days in which the water, pulled down by your own and nearby pumps, reaches within 1 m of the pump intake.' },
   { t: 'Confidence (High / Medium / Low)', d: 'How much nearby, recent data supports a number. Shown as a meter, a pattern and a word. Low means "read it as a range".' },
   { t: 'Action Priority Index', d: 'A 0–100 score for the Water Board: hazard, people exposed, urgency, ability to cope, and how much can be done per rupee. Ranked with a range.' },

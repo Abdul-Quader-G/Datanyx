@@ -21,10 +21,10 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
   }
 
   return (
-    <aside className="glass-top flex animate-fadeUp flex-col rounded-card border border-line bg-surface shadow-card dark:rounded-[20px]" aria-label={`Details for ${cell.locality}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5">
+    <div className="flex flex-col" aria-label={`Details for ${cell.locality}`}>
+      <div className="flex items-start justify-between gap-3 border-b border-line py-5 pl-6 pr-14">
         <div className="min-w-0">
-          <p className="eyebrow">{cell.division} division</p>
+          <p className="hud text-accent">{cell.division} division</p>
           <h2 className="mt-1 font-display text-2xl font-bold text-slate">{cell.locality}</h2>
           <button onClick={copy} className="mt-1 inline-flex items-center gap-1.5 font-mono text-[13px] text-muted hover:text-slate" title="Copy H3 cell ID">
             {cell.h3} <Copy size={13} /> {copied && <span className="font-sans text-xs text-emerald">Copied</span>}
@@ -116,6 +116,6 @@ export default function HexPanel({ cell, onClose }: { cell: Cell; onClose?: () =
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 py-3">
         <span className="hud text-muted">Forecast horizon 26 weeks</span>
       </div>
-    </aside>
+    </div>
   )
 }

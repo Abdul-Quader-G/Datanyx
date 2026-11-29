@@ -11,7 +11,7 @@ import { AS_OF } from '../data/city'
 import { BUNDLES, buildFanChart } from '../data/community'
 import { HERO_FACTS as F, MONSOON_RATIO } from '../data/facts'
 import { BRAND_NAME } from '../lib/brand'
-import { inr, shortDate } from '../lib/format'
+import { formatProb, inr, shortDate } from '../lib/format'
 import { ROLES } from '../lib/roles'
 import { STORY } from '../lib/tokens'
 import type { AquiferSim, WellStatus } from '../sim/aquifer'
@@ -353,8 +353,9 @@ function Ring({ value }: { value: number }) {
         </svg>
         <div className="absolute inset-0 grid place-items-center text-center">
           <div>
-            <p className="display num text-5xl text-amber">{Math.round(value * 100)}%</p>
-            <p className="hud mt-1 text-ink-3">chance</p>
+            {formatProb(value).endsWith('%')
+              ? <><p className="display num text-5xl text-amber">{formatProb(value)}</p><p className="hud mt-1 text-ink-3">chance</p></>
+              : <p className="display max-w-[7ch] text-3xl leading-[1] text-amber">{formatProb(value)}</p>}
           </div>
         </div>
       </div>
@@ -391,7 +392,7 @@ function ActionList() {
 
 const STEPS: { kicker: string; title: string; body: string; example: string; tone: 'aqua' | 'amber'; visual: ReactNode }[] = [
   { kicker: 'Forecast', title: 'Forecast', body: 'See how fast the water table under your area is falling, with honest ranges.', example: `Falling ~${F.declinePerMonth.toFixed(1)} m a month (${F.name})`, tone: 'aqua', visual: <MiniFan /> },
-  { kicker: 'Warn', title: 'Warn', body: 'Know which borewell will fail and how many days of water you have left.', example: `${F.firstWell}: ${Math.round(F.firstWellPremonsoon * 100)}% chance of failing before the monsoon`, tone: 'amber', visual: <Ring value={F.firstWellPremonsoon} /> },
+  { kicker: 'Warn', title: 'Warn', body: 'Know which borewell will fail and how many days of water you have left.', example: `${F.firstWell}: ${formatProb(F.firstWellPremonsoon).endsWith('%') ? `${formatProb(F.firstWellPremonsoon)} chance of failing` : `${formatProb(F.firstWellPremonsoon).toLowerCase()} to fail`} before the monsoon`, tone: 'amber', visual: <Ring value={F.firstWellPremonsoon} /> },
   { kicker: 'Act', title: 'Act', body: 'Get the cheapest actions first, and show authorities where to act first.', example: `${F.bundleA.title}: +${F.bundleA.days_p50} days (${F.bundleA.days_p10}–${F.bundleA.days_p90}), ${inr(F.bundleA.cost_inr)}`, tone: 'aqua', visual: <ActionList /> },
 ]
 

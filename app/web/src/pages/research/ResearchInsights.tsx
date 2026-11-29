@@ -11,6 +11,7 @@ import { BACKTEST_RESULTS } from '../../data/operations'
 import crosscheckJson from '../../generated/crosscheck.json'
 import { CLUSTERS, RAINFALL, nextWells, quadrants, rainfallHeadline, stationSpread, type Quadrant } from '../../lib/planning'
 import { useStore } from '../../lib/store'
+import { shareOf } from '../../lib/format'
 
 /*
  * Urban Planners · Insights. Reads top to bottom as an argument:
@@ -44,6 +45,24 @@ export default function ResearchInsights() {
 
   return (
     <div>
+      {/* The map comes first: where a new monitoring well is worth most */}
+      <div className="mb-10">
+        <Card title={selCell ? `${selCell.locality} · ${selCell.division}` : 'Map'} subtitle="Value of information by hex" bodyClass="!p-0 overflow-hidden" action={<Link to={sel ? `/map?h3=${sel}` : '/map'} className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">Open map <ArrowRight size={14} /></Link>}>
+          <HexMap
+            key={sel ?? 'none'}
+            cells={CELLS}
+            metric="voi"
+            metricOptions={['voi']}
+            selected={sel}
+            onSelect={setSel}
+            area={area}
+            focus={selCell ? { lng: selCell.lng, lat: selCell.lat, zoom: 12.5 } : undefined}
+            className="h-[46vh] min-h-[320px]"
+            showConfidence={false}
+          />
+        </Card>
+      </div>
+
       <PageHeader title="What the data says about Hyderabad's groundwater" fresh={{ iso: DEMO_RUN_ID, kind: 'Observed' }}>
         Real CGWB telemetry from {META.n_stations} stations ({META.dwlr_months[0]} to {META.dwlr_months[1]}) and IMD rainfall for 2026. Forecasts and priorities below are model estimates built from them.
       </PageHeader>
@@ -66,7 +85,7 @@ export default function ResearchInsights() {
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
         <Card
           title={colorBy === 'change' ? 'Year-on-year change by station' : 'Aquifer behaviour clusters'}
-          subtitle={colorBy === 'change' ? `${Math.round(spread.shareDeeper * 100)}% of stations got deeper` : `KMeans on seasonal shape, trend and noise · k = ${CLUSTERS.k}, silhouette ${CLUSTERS.silhouette.toFixed(2)}`}
+          subtitle={colorBy === 'change' ? `${shareOf(spread.shareDeeper, 'stations')} got deeper` : `KMeans on seasonal shape, trend and noise · k = ${CLUSTERS.k}, silhouette ${CLUSTERS.silhouette.toFixed(2)}`}
           action={<><Segmented label="Colour stations by" value={colorBy} onChange={setColorBy} options={[{ value: 'change', label: 'Change' }, { value: 'cluster', label: 'Cluster' }]} /><DataKind kind={colorBy === 'change' ? 'Observed' : 'Model estimate'} /></>}
         >
           <StationMap stations={spread.stations} colorBy={colorBy} clusters={CLUSTERS.clusters} />
@@ -126,7 +145,7 @@ export default function ResearchInsights() {
 
       {/* 5. Next monitoring wells */}
       <SectionTitle sub="Value of information = priority × (1 − confidence): stressed places where one new well would change decisions most.">Where the next monitoring wells should go</SectionTitle>
-      <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
+      <div>
         <Card title="Top 5 sites" bodyClass="!px-0 !pb-2" action={<DataKind kind="Model estimate" />}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[460px]">
@@ -144,20 +163,7 @@ export default function ResearchInsights() {
             </table>
           </div>
         </Card>
-        <Card title={selCell ? `${selCell.locality} · ${selCell.division}` : 'Map'} subtitle="Value of information by hex" bodyClass="!p-0 overflow-hidden" action={<Link to={sel ? `/map?h3=${sel}` : '/map'} className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">Open map <ArrowRight size={14} /></Link>}>
-          <HexMap
-            key={sel ?? 'none'}
-            cells={CELLS}
-            metric="voi"
-            metricOptions={['voi']}
-            selected={sel}
-            onSelect={setSel}
-            area={area}
-            focus={selCell ? { lng: selCell.lng, lat: selCell.lat, zoom: 12.5 } : undefined}
-            className="h-[380px]"
-            showConfidence={false}
-          />
-        </Card>
+
       </div>
 
       {/* 6. Evidence scorecard */}

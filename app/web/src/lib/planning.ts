@@ -36,7 +36,7 @@ export function rainfallHeadline(r: Rainfall = RAINFALL) {
   const ratios = r.per_district.map((d) => d.ratio)
   return {
     title: failed ? 'The monsoon failed' : r.ratio < 0.9 ? 'A weak monsoon' : 'A normal monsoon',
-    sentence: `${monthName(worstMonth)} rainfall was ${lo}–${hi}% below normal in all ${rows.length} districts. Across ${monthName(r.months[0].month)}–${monthName(r.months[r.months.length - 1].month)} 2026 only ${Math.round(r.ratio * 100)}% of the normal rain fell (${Math.round(Math.min(...ratios) * 100)}–${Math.round(Math.max(...ratios) * 100)}% by district), ${below}% below normal.`,
+    sentence: `${lo >= 95 ? `${monthName(worstMonth)} was almost completely dry in all ${rows.length} districts.` : `${monthName(worstMonth)} rainfall was ${lo}–${hi}% below normal in all ${rows.length} districts.`} Across ${monthName(r.months[0].month)}–${monthName(r.months[r.months.length - 1].month)} 2026 only ${Math.round(r.ratio * 100)}% of the normal rain fell (${Math.round(Math.min(...ratios) * 100)}–${Math.round(Math.max(...ratios) * 100)}% by district), ${below}% below normal.`,
     worstMonth, lo, hi, ratio: r.ratio, partial: [...new Set(r.months.filter((m) => m.partial_month).map((m) => m.month))],
     districts: r.per_district.map((d) => ({ ...d, name: title(d.district) })),
   }

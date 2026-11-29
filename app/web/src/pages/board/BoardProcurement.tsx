@@ -5,6 +5,7 @@ import { Card, Details, FreshLine, Segmented } from '../../components/ui'
 import CostCurve from '../../components/viz/CostCurve'
 import { DEMO_RUN_ID } from '../../data/city'
 import { ASSUMPTIONS, ASSUMPTION_META, rupees, type Assumptions, type RiskLevel } from '../../lib/procurement'
+import { formatProb } from '../../lib/format'
 import { SAVINGS_HORIZON, usePlan } from './usePlan'
 
 /*
@@ -66,7 +67,7 @@ export default function BoardProcurement() {
       <Card title="Cost by fleet size" subtitle="Contract cost rises with the fleet; expected emergency hire falls. The total is lowest at the sweet spot.">
         <CostCurve curve={plan.costCurve} recommended={t.contractedTankers} current={t.currentTankers} sweetSpot={plan.sweetSpot} />
         <p className="hud mt-2 text-muted">
-          Sweet spot ~{n0(plan.sweetSpot.tankers)} tankers · {rupees(plan.sweetSpot.total)} over {horizon} days · shortage chance {Math.round((1 - plan.criticalRatio) * 100)}% on an average day
+          Sweet spot ~{n0(plan.sweetSpot.tankers)} tankers · {rupees(plan.sweetSpot.total)} over {horizon} days · shortage chance {formatProb(1 - plan.criticalRatio).toLowerCase()} on an average day
         </p>
       </Card>
 

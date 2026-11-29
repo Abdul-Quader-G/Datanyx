@@ -3,7 +3,7 @@ import type { EChartsOption } from 'echarts'
 import { ONSET_DAY, buildFanChart, buildStorage, resilienceOf } from '../data/community'
 import { AS_OF } from '../data/city'
 import type { Borewell, Bundle, DivisionForecast } from '../data/types'
-import { shortDate } from '../lib/format'
+import { formatProb, shortDate } from '../lib/format'
 import { useDark } from '../lib/theme'
 import { STORY } from '../lib/tokens'
 
@@ -156,9 +156,9 @@ export function FailureChart({ wells, height = 240 }: { wells: Borewell[]; heigh
     animationDuration: 500,
     grid: { left: 44, right: 12, top: 20, bottom: 54 },
     legend: { type: 'scroll', bottom: 0, left: 0, itemWidth: 14, itemHeight: 10, textStyle: { ...AX, fontSize: 13, color: C.slate } },
-    tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => `${Math.round(Number(v) * 100)}%` },
+    tooltip: { ...TIP, trigger: 'axis', valueFormatter: (v) => formatProb(Number(v)) },
     xAxis: { type: 'category', data: wells.map((w) => w.name), axisLabel: { ...AX, fontSize: 13, color: C.slate }, axisTick: { show: false }, axisLine: { lineStyle: { color: C.line } } },
-    yAxis: { type: 'value', max: 1, axisLabel: { ...AX, formatter: (v: number) => `${v * 100}%` }, splitLine: GRID },
+    yAxis: { type: 'value', max: 1, axisLabel: { ...AX, formatter: (v: number) => (v === 0 ? 'None' : v === 1 ? 'Certain' : `${Math.round(v * 100)} in 100`) }, splitLine: GRID },
     series: [
       { name: 'Within 30 days', type: 'bar', data: wells.map((w) => w.p30), itemStyle: { color: C.sage, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 22 },
       { name: 'Within 60 days', type: 'bar', data: wells.map((w) => w.p60), itemStyle: { color: C.teal, borderRadius: [4, 4, 0, 0] }, barMaxWidth: 22 },

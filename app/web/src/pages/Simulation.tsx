@@ -1,18 +1,18 @@
 import clsx from 'clsx'
-import { Box, Camera, CloudRain, Eye, Pause, Play, RotateCcw } from 'lucide-react'
+import { Box, Camera, Check, CloudRain, Eye, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, Dropdown, Explain, FreshLine, Segmented, Switch } from '../components/ui'
 import { DEMO_RUN_ID } from '../data/city'
 import { addDays } from '../data/community'
 import { dayDate } from '../lib/format'
 import { AquiferSim, SIM_SWATCH, type View, type WellStatus } from '../sim/aquifer'
-import { FAN, HORIZON, ONSET, WELLS, rainy, wellsAt, type StoryWell } from '../sim/story'
+import { makeStory, type StoryWell } from '../sim/story'
 import { AS_OF } from '../data/city'
-import { HERO_FACTS as F } from '../data/facts'
-import { RESILIENCE, borewellsOf } from '../data/community'
+import { factsFor } from '../data/facts'
+import { COMMUNITIES, borewellsOf, communityInfo, resilienceOf } from '../data/community'
+import { useStore } from '../lib/store'
 
-const ORDER_DAY = Math.max(0, Math.round((new Date(RESILIENCE.order_by + 'T00:00:00').getTime() - new Date(AS_OF + 'T00:00:00').getTime()) / 86400000))
-const WELL_MARKERS = borewellsOf().filter((w) => WELLS.some((x) => x.id === w.id) && w.win_p50 != null).map((w) => ({ day: w.win_p50, short: w.name.replace('Borewell ', 'BW'), first: w.name === F.firstWell }))
+const daysFromToday = (iso: string) => Math.max(0, Math.round((new Date(iso + 'T00:00:00').getTime() - new Date(AS_OF + 'T00:00:00').getTime()) / 86400000))
 
 const TONE: Record<WellStatus, 'green' | 'amber' | 'red' | 'brand'> = { Running: 'green', 'At risk': 'amber', Dry: 'red', Recovered: 'brand' }
 // HUD status colours: fixed meaning scale (running = aqua, at risk = amber, dry = critical)
@@ -20,6 +20,12 @@ const HUD_TONE: Record<WellStatus, string> = { Running: 'text-risk-low', 'At ris
 const GLASS = 'border border-line bg-night/60 backdrop-blur-[12px]'
 
 export default function Simulation() {
+  // The selected community's scenario: its hex forecast, borewells and failure windows (src/sim/story.ts)
+  const { communityId, setCommunity } = useStore()
+  const S = useMemo(() => makeStory(communityId), [communityId])
+  const F = useMemo(() => factsFor(communityId), [communityId])
+  const info = communityInfo(communityId)
+  const { FAN, HORIZON, ONSET, WELLS, rainy, wellsAt } = S
   const host = useRef<HTMLDivElement>(null)
   const sim = useRef<AquiferSim | null>(null)
   const [webgl, setWebgl] = useState(true)
@@ -32,6 +38,10 @@ export default function Simulation() {
   const [showCones, setShowCones] = useState(true)
   const [labels, setLabels] = useState(true)
   const [view, setView] = useState<View>('overview')
+  // A new community starts from today, paused. Reset during render (not in an effect), so a play-loop frame
+  // can't slip a stale day in between the reset and the next commit.
+  const [shownId, setShownId] = useState(communityId)
+  if (shownId !== communityId) { setShownId(communityId); setPlaying(false); setDay(0) }
 
   // Clamp to the forecast range: FAN has days 0..HORIZON only.
   const d = Math.max(0, Math.min(HORIZON, Math.floor(day)))
@@ -40,25 +50,45 @@ export default function Simulation() {
   const dtw = +(f.p50 - pitsGain).toFixed(2)
   const monsoon = d >= ONSET
   const raining = rainy(d)
-  const wells: StoryWell[] = useMemo(() => wellsAt(d, stagger, dtw), [d, stagger, dtw])
+  const wells: StoryWell[] = useMemo(() => wellsAt(d, stagger, dtw), [wellsAt, d, stagger, dtw])
 
+
+  // The scene builds each well's geometry once (ids repeat across communities), so a new community gets a fresh scene
   useEffect(() => {
     if (!host.current) return
+    let relabelRaf = 0
     try {
       const c = document.createElement('canvas')
       if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('no webgl')
       sim.current = new AquiferSim(host.current, { night: true })
+      // The scene's building and sump labels are written for Green Meadows; relabel them for this community.
+      // The label layer only reaches the DOM on the scene's first frames, so retry for a few frames (DOM only).
+      const root = host.current
+      let tries = 0
+      const relabel = () => {
+        const title = root.querySelector<HTMLElement>('.sim-label-title')
+        const sump = [...root.querySelectorAll<HTMLElement>('.sim-label')].find((e) => e.textContent?.startsWith('Sump'))
+        if (title) {
+          const bEl = document.createElement('b'); bEl.textContent = info.name
+          const sp = document.createElement('span'); sp.textContent = `${info.flats} flats · ${info.locality}`
+          title.replaceChildren(bEl, sp)
+        }
+        if (sump) sump.textContent = `Sump · ${info.sump_kl} kL`
+        root.querySelector('canvas')?.setAttribute('aria-label', `3D cutaway of the aquifer under ${info.name}`)
+        if ((!title || !sump) && ++tries < 120) relabelRaf = requestAnimationFrame(relabel)
+      }
+      relabelRaf = requestAnimationFrame(relabel)
     } catch {
       setWebgl(false)
     }
-    return () => { sim.current?.dispose(); sim.current = null }
-  }, [])
+    return () => { cancelAnimationFrame(relabelRaf); sim.current?.dispose(); sim.current = null }
+  }, [communityId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     sim.current?.update({ dtw, p05: f.p05 - pitsGain, p95: f.p95 - pitsGain, wells, stagger, raining, monsoon, pits, showRange, showCones, labels })
   }, [dtw, f, pitsGain, wells, stagger, raining, monsoon, pits, showRange, showCones, labels])
 
-  useEffect(() => { sim.current?.setView(view) }, [view])
+  useEffect(() => { sim.current?.setView(view) }, [view, communityId])
 
   // Timeline: about 30 seconds for 26 weeks at 1×. Time accumulates in a local; React only hears about whole days.
   const dayNow = useRef(day)
@@ -81,10 +111,21 @@ export default function Simulation() {
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [playing, speed])
+  }, [playing, speed, HORIZON])
 
+  // One marker per failure day: wells failing on the same day share a label ("BW1, BW2 median failure")
+  const WELL_MARKERS = Object.values(
+    borewellsOf(communityId).filter((w) => WELLS.some((x) => x.id === w.id) && w.win_p50 != null).reduce<Record<string, { day: number; short: string; first: boolean }>>((acc, w) => {
+      const short = w.name.replace('Borewell ', 'BW'), first = w.name === F.firstWell
+      // while staggering, the first well's marker moves, so it stays separate
+      const k = first && stagger ? 'first' : String(w.win_p50)
+      acc[k] = acc[k] ? { ...acc[k], short: `${acc[k].short}, ${short}` } : { day: w.win_p50!, short, first }
+      return acc
+    }, {}),
+  )
+  const firstFail = F.firstWellDays.p50
   const markers = [
-    { day: ORDER_DAY, label: 'Order tankers' },
+    { day: daysFromToday(resilienceOf(communityId).order_by), label: 'Order tankers' },
     ...WELL_MARKERS.map((w) => ({ day: Math.max(0, Math.min(HORIZON, (w.day ?? HORIZON) + (stagger && w.first ? F.staggerGain.p50 : 0))), label: `${w.short} median failure` })),
     { day: ONSET, label: 'Monsoon' },
   ].sort((a, b) => a.day - b.day)
@@ -99,7 +140,7 @@ export default function Simulation() {
 
   return (
     <div>
-      <h1 className="sr-only">3D twin: see the water table move under Green Meadows</h1>
+      <h1 className="sr-only">3D twin: see the water table move under {info.name}</h1>
 
       {/* The canvas takes the full content width; every control floats on it in glass */}
       <div className="relative h-[calc(100vh-160px)] min-h-[560px] overflow-hidden rounded-[20px] border border-line bg-night">
@@ -114,13 +155,32 @@ export default function Simulation() {
         {/* Toolbar (top-left) */}
         <div className="absolute left-3 right-3 top-3 z-10 flex flex-wrap items-center gap-1.5 sm:right-auto">
           <div className={clsx(GLASS, 'flex flex-wrap items-center gap-1.5 rounded-[22px] p-1.5')}>
+            {/* keyed on the community, so it closes (remounts) once one is picked */}
+            <Dropdown key={communityId} label="Community" id="sim-community">
+              <ul className="space-y-0.5" role="list">
+                {COMMUNITIES.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => setCommunity(c.id)}
+                      aria-current={c.id === communityId}
+                      className={clsx('flex w-full items-center justify-between gap-3 rounded-[12px] px-3 py-2 text-left text-sm transition-colors duration-150', c.id === communityId ? 'bg-white/[0.06] text-slate' : 'text-slate-2 hover:bg-white/[0.04] hover:text-slate')}
+                    >
+                      <span className="min-w-0"><span className="block truncate font-medium">{c.name}</span><span className="block truncate text-[12px] text-muted">{c.locality}</span></span>
+                      {c.id === communityId && <Check size={15} className="shrink-0 text-accent" aria-hidden />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Dropdown>
+            <span className="mx-0.5 hidden h-6 w-px bg-line sm:block" aria-hidden />
             <Button variant="primary" size="sm" icon={playing ? Pause : Play} onClick={() => { if (day >= HORIZON) setDay(0); setPlaying(!playing) }} className="w-[104px]">{playing ? 'Pause' : day >= HORIZON ? 'Replay' : 'Play'}</Button>
             <Segmented label="Playback speed" value={speed} onChange={setSpeed} options={[{ value: '1', label: '1×' }, { value: '2', label: '2×' }, { value: '4', label: '4×' }]} />
             <Button variant="ghost" size="sm" icon={RotateCcw} onClick={() => { setPlaying(false); setDay(0) }}>Reset</Button>
             <span className="mx-0.5 hidden h-6 w-px bg-line sm:block" aria-hidden />
             <Dropdown label="Try a change" id="sim-change">
               <div className="space-y-2.5">
-                <Switch id="sim-stagger" on={stagger} onChange={setStagger} label="Stagger Borewells 2 and 3" sub="Cones stop overlapping; Borewell 2 lasts longer" />
+                <Switch id="sim-stagger" on={stagger} onChange={setStagger} label="Stagger the borewell pumps" sub={`Cones stop overlapping; ${F.firstWell} lasts longer`} />
                 <Switch id="sim-pits" on={pits} onChange={setPits} label="Three recharge pits" sub="Feed rain into the aquifer once the monsoon starts" />
               </div>
             </Dropdown>
@@ -128,7 +188,7 @@ export default function Simulation() {
               <div className="space-y-2.5">
                 <div>
                   <p className="hud mb-2 text-muted">Camera</p>
-                  <Segmented<View> label="Camera" value={view} onChange={setView} options={[{ value: 'overview', label: 'Overview' }, { value: 'section', label: 'Cross-section' }, { value: 'well', label: 'Borewell 2' }]} />
+                  <Segmented<View> label="Camera" value={view} onChange={setView} options={[{ value: 'overview', label: 'Overview' }, { value: 'section', label: 'Cross-section' }, { value: 'well', label: F.firstWellShort || 'Borewell' }]} />
                 </div>
                 <Switch id="sim-range" on={showRange} onChange={setShowRange} label="Forecast range (P5–P95)" sub="Ghost layers above and below the median" />
                 <Switch id="sim-cones" on={showCones} onChange={setShowCones} label="Drawdown cones" sub="Water pulled down around pumping wells" />
@@ -139,11 +199,9 @@ export default function Simulation() {
         </div>
 
         {/* Context (top-right) */}
-        <div className="pointer-events-none absolute right-3 top-3 hidden flex-col items-end gap-2 lg:flex">
-          <div className={clsx(GLASS, 'rounded-full px-4 py-2')}>
-            <FreshLine iso={DEMO_RUN_ID} label="Green Meadows · forecast run" extra={<span>· Simulated</span>} />
-          </div>
-          {stagger && <div className={clsx(GLASS, 'hud rounded-full px-3.5 py-2 text-slate-2')}>Staggered: Borewell 2 06:00–09:00 · Borewell 3 17:00–20:00</div>}
+        <div className="pointer-events-none absolute right-3 top-3 hidden flex-col items-end gap-2 xl:flex">
+          <div className={clsx(GLASS, 'hud rounded-full px-4 py-2.5 text-slate-2')}>{info.name} <span className="text-muted">· Simulated</span></div>
+          {stagger && <div className={clsx(GLASS, 'hud rounded-full px-3.5 py-2 text-slate-2')}>Staggered: {WELLS.map((w, i) => `${w.name.replace('Borewell ', 'BW')} ${['06:00–09:00', '17:00–20:00', '11:00–14:00', '21:00–24:00'][i] ?? ''}`).join(' · ')}</div>}
         </div>
 
         {/* Timeline + HUD (bottom) */}
@@ -177,10 +235,28 @@ export default function Simulation() {
         </div>
       </div>
 
+      {/* What you're seeing: plain words for this community */}
+      <section aria-label="What you're seeing" className="glass-top mt-5 rounded-[20px] border border-line bg-surface px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-md font-semibold text-slate">What you're seeing: {info.name}, {info.locality}</p>
+            <FreshLine className="mt-1" iso={DEMO_RUN_ID} label="Forecast run" />
+          </div>
+          <span className="flex flex-wrap gap-1.5"><Badge tone="brand">Observed</Badge><Badge tone="info">Model estimate</Badge><Badge tone="amber">Simulated</Badge></span>
+        </div>
+        <ul className="mt-3 space-y-1.5 text-[15px] leading-relaxed text-slate-2">
+          <li><span className="font-medium text-aqua">The blue band</span> is the water-table forecast for this neighbourhood, built from real monitoring wells nearby: {FAN[0].p50.toFixed(1)} m below ground today, about {FAN[Math.min(ONSET, FAN.length - 1)].p50.toFixed(1)} m by the monsoon.</li>
+          <li><span className="font-medium text-slate">The poles are the {F.wellCount} borewells</span>, which run dry when the water falls below the pump. {firstFail != null
+            ? <>First: {F.firstWell} (pump at {F.firstWellIntake} m), around {dayDate(addDays(AS_OF, firstFail))}.</>
+            : <>None is expected to run dry before the forecast ends; {F.firstWell} (pump at {F.firstWellIntake} m) is closest.</>}</li>
+          <li>Press <span className="font-medium text-slate">Play</span> to run from today to the monsoon, and use <span className="font-medium text-slate">Try a change</span> to test actions.</li>
+        </ul>
+      </section>
+
       {/* Below the canvas: borewell details, legend, explanations (unchanged content) */}
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card title="Borewells" subtitle="Status follows the model's median failure day">
-          <ul className="grid gap-3 md:grid-cols-3">
+          <ul className={clsx('grid gap-3', wells.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
             {wells.map((w) => (
               <li key={w.id} className="rounded-[14px] bg-canvas p-3.5">
                 <div className="flex items-center justify-between gap-2">
@@ -209,7 +285,7 @@ export default function Simulation() {
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <Explain><b>Why {F.firstWell} fails first:</b> its pump sits at {F.firstWellIntake} m, the shallowest of the {F.wellCount}. When the other wells pump at the same time their cones overlap and pull the water at {F.firstWell} down further.</Explain>
+        <Explain><b>Why {F.firstWell} {firstFail != null ? 'fails first' : 'is closest to failing'}:</b> its pump sits at {F.firstWellIntake} m{F.firstIsShallowest ? `, the shallowest of the ${F.wellCount}` : ''}. When the other wells pump at the same time their cones overlap and pull the water at {F.firstWell} down further.</Explain>
         <Explain><b>Staggering</b> keeps the same daily volume but runs the pumps at different hours, so each cone recovers. It delays {F.firstWell}'s failure by a median {F.staggerGain.p50} days (likely {F.staggerGain.p10}–{F.staggerGain.p90}).</Explain>
         <Explain><Eye size={14} className="mr-1 inline" /><b>Vertical scale is exaggerated</b> so metres of change are visible. Layers, depths and well positions are illustrative; the water-table path is the median forecast for this hex. <Camera size={14} className="ml-1 inline" /> Drag to rotate, scroll to zoom.</Explain>
       </div>

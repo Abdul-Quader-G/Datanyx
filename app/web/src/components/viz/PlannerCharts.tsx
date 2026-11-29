@@ -31,7 +31,7 @@ export function RainBars({ months, height = 300 }: { months: RainMonth[]; height
         formatter: (ps: unknown) => {
           const r = row(cats[(ps as { dataIndex: number }[])[0].dataIndex])
           if (!r) return ''
-          return `<b>${title(r.district)} · ${monthShort(r.month)} 2026</b><br/>Actual ${r.actual_mm} mm · normal ${r.normal_mm} mm<br/><b>${Math.round(r.departure_pct)}%</b> vs normal${r.partial_month ? `<br/>Partial month: ${r.days} days reported` : ''}`
+          return `<b>${title(r.district)} · ${monthShort(r.month)} 2026</b><br/>Actual ${r.actual_mm} mm · normal ${r.normal_mm} mm<br/>${r.departure_pct <= -95 ? '<b>Almost no rain</b> vs normal' : `<b>${Math.round(r.departure_pct)}%</b> vs normal`}${r.partial_month ? `<br/>Partial month: ${r.days} days reported` : ''}`
         },
       },
       xAxis: {

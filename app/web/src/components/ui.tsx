@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { ChevronDown, Clock, Info, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Alert, CiBand } from '../data/types'
-import { clockTime, shortDate } from '../lib/format'
+import { clockTime, formatProb, shortDate } from '../lib/format'
 
 /*
  * Shared primitives. Light values come from the workspace tokens; inside `.dark` (every workspace) the same
@@ -125,7 +125,7 @@ export function RiskBadge({ p, label = true, showPct = true }: { p: number; labe
   return (
     <Badge tone={lvl === 'High' ? 'red' : lvl === 'Medium' ? 'amber' : 'green'}>
       <span className={clsx('h-2 w-2 rounded-full', lvl === 'High' ? 'bg-risk-high' : lvl === 'Medium' ? 'bg-risk-med' : 'bg-risk-low')} aria-hidden />
-      {label && (showPct ? `${lvl} · ` : `${lvl} risk`)}{showPct && <span className="num">{Math.round(p * 100)}%</span>}
+      {label && (showPct ? `${lvl} · ` : `${lvl} risk`)}{showPct && <span className="num">{formatProb(p)}</span>}
     </Badge>
   )
 }
